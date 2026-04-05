@@ -1,0 +1,4 @@
+# file: /Users/pablo/Documents/Repositorios/oltperformance/olt_perf_tester/store.py
+# hypothesis_version: 6.151.10
+
+[' AND ', ' WHERE ', ',', '?', 'olt_host = ?', 'olt_model = ?', 'status = ?']

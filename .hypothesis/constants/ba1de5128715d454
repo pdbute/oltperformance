@@ -1,0 +1,4 @@
+# file: /Users/pablo/Documents/Repositorios/oltperformance/olt_perf_tester/engines/huawei.py
+# hypothesis_version: 6.151.9
+
+[15.0, 1000, 'delete_hsi', 'delete_management', 'delete_ont', 'error_code', 'hsi', 'integer', 'integer32', 'management', 'octetstring', 'olt_perf_tester', 'ont_creation']

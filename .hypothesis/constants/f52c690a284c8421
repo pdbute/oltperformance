@@ -1,0 +1,4 @@
+# file: /Users/pablo/Documents/Repositorios/oltperformance/olt_perf_tester/web/ont_query.py
+# hypothesis_version: 6.151.9
+
+[128, 'adminStatus', 'authMethod', 'brgIfId', 'cVid', 'desc', 'despt', 'endofmibview', 'gemPort', 'huawei', 'index', 'linePrfName', 'mgntMode', 'nosuchinstance', 'nosuchobject', 'olt_perf_tester', 'ontId', 'port', 'regMode', 'rowStatus', 'serviceMode', 'shelf', 'slot', 'sn', 'srvPrfName', 'srv_port_id', 'tagTransform', 'typeName', 'userVid', 'userVlan', 'vlanId', 'zte']

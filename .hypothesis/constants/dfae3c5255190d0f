@@ -1,0 +1,4 @@
+# file: /Users/pablo/Documents/Repositorios/oltperformance/olt_perf_tester/cli.py
+# hypothesis_version: 6.151.9
+
+[0.0, 5.0, 15.0, 100, 200, ',', '--community', '--concurrency', '--cpu-interval', '--cpu-monitor', '--csv-output', '--host', '--hsi-vlan', '--line-profile', '--log-file', '--log-level', '--mgmt-vlan', '--mode', '--model', '--onts-per-port', '--ports', '--serial-prefix', '--service-profile', '--shelf', '--slot', '--snmp-retries', '--snmp-timeout', '0', 'Comunidad SNMPv2c.', 'DEBUG', 'DEFAULT-LINE', 'DEFAULT-SRV', 'ERROR', 'INFO', 'Shelf (default: 0).', 'Slot (default: 0).', 'TEST', 'WARNING', 'completed_onts', 'error_count', 'huawei', 'migration', 'olt_perf_tester', 'olt_perf_tester.log', 'percent_complete', 'phase', 'phase_number', 'provision', 'provision_report.csv', 'store_true', 'success_count', 'test_progress', 'total_onts', 'wall_clock_time_s', 'zte']

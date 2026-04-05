@@ -1,0 +1,4 @@
+# file: /Users/pablo/Documents/Repositorios/oltperformance/olt_perf_tester/logging_setup.py
+# hypothesis_version: 6.151.9
+
+['%Y-%m-%dT%H:%M:%S.%f', 'Z', 'olt_perf_tester', 'trace_id']

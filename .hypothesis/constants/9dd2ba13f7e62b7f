@@ -1,0 +1,4 @@
+# file: /Users/pablo/Documents/Repositorios/oltperformance/olt_perf_tester/cpu_monitor.py
+# hypothesis_version: 6.151.9
+
+[5.0, 'cpu-monitor', 'olt_perf_tester']

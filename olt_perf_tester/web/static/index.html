@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OLT Perf Tester</title>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --success: #16a34a;
+      --danger: #dc2626;
+      --warning: #d97706;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #1e293b;
+      --text-muted: #64748b;
+      --radius: 8px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 960px; margin: 0 auto; padding: 1rem; }
+    header {
+      background: var(--primary);
+      color: white;
+      padding: 1rem 0;
+      margin-bottom: 1.5rem;
+    }
+    header h1 { font-size: 1.4rem; font-weight: 600; }
+    header small { opacity: 0.8; font-size: 0.85rem; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      margin-bottom: 1rem;
+    }
+    .card h2 {
+      font-size: 1.1rem;
+      margin-bottom: 1rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 2px solid var(--primary);
+      color: var(--primary);
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+    }
+    .form-group { display: flex; flex-direction: column; }
+    .form-group.full { grid-column: 1 / -1; }
+    .form-group label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 0.25rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .form-group input, .form-group select {
+      padding: 0.5rem 0.6rem;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      font-size: 0.9rem;
+      transition: border-color 0.15s;
+    }
+    .form-group input:focus, .form-group select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(37,99,235,0.15);
+    }
+    .checkbox-group {
+      flex-direction: row;
+      align-items: center;
+      gap: 0.5rem;
+      padding-top: 1.4rem;
+    }
+    .checkbox-group input[type="checkbox"] { width: 1rem; height: 1rem; }
+    .checkbox-group label { margin-bottom: 0; text-transform: none; font-size: 0.9rem; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.6rem 1.4rem;
+      border: none;
+      border-radius: 4px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+    }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-dark); }
+    .btn-success { background: var(--success); color: white; }
+    .btn-success:hover:not(:disabled) { background: #15803d; }
+    .btn-danger { background: var(--danger); color: white; }
+    .btn-danger:hover:not(:disabled) { background: #b91c1c; }
+    .btn-group { display: flex; gap: 0.5rem; margin-top: 1rem; }
+    /* Progress */
+    .progress-bar-container {
+      background: #e2e8f0;
+      border-radius: 999px;
+      height: 1.5rem;
+      overflow: hidden;
+      position: relative;
+      margin: 0.75rem 0;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      background: var(--primary);
+      border-radius: 999px;
+      transition: width 0.3s ease;
+      min-width: 0;
+    }
+    .progress-bar-text {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .progress-info {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 0.5rem;
+      margin-top: 0.75rem;
+    }
+    .progress-stat {
+      background: var(--bg);
+      padding: 0.5rem 0.75rem;
+      border-radius: 4px;
+      text-align: center;
+    }
+    .progress-stat .label { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; }
+    .progress-stat .value { font-size: 1.1rem; font-weight: 700; }
+    .phase-badge {
+      display: inline-block;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: white;
+      background: var(--primary);
+    }
+    .phase-badge.phase-1 { background: #2563eb; }
+    .phase-badge.phase-2 { background: #d97706; }
+    .phase-badge.phase-3 { background: #16a34a; }
+    /* Events log */
+    .event-log {
+      max-height: 150px;
+      overflow-y: auto;
+      background: #0f172a;
+      color: #94a3b8;
+      font-family: 'Courier New', monospace;
+      font-size: 0.75rem;
+      padding: 0.5rem;
+      border-radius: 4px;
+      margin-top: 0.75rem;
+    }
+    .event-log div { padding: 1px 0; }
+    .event-log .ev-error { color: #f87171; }
+    .event-log .ev-complete { color: #4ade80; }
+    .event-log .ev-phase { color: #facc15; font-weight: bold; }
+    /* Results */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+    .stat-card {
+      background: var(--bg);
+      border-radius: var(--radius);
+      padding: 0.75rem;
+      text-align: center;
+    }
+    .stat-card .stat-label { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; }
+    .stat-card .stat-value { font-size: 1.5rem; font-weight: 700; color: var(--primary); }
+    .stat-card .stat-value.highlight { color: var(--danger); font-size: 1.8rem; }
+    .report-text {
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: 'Courier New', monospace;
+      font-size: 0.78rem;
+      padding: 1rem;
+      border-radius: 4px;
+      white-space: pre-wrap;
+      max-height: 400px;
+      overflow-y: auto;
+    }
+    .error-msg {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: var(--danger);
+      padding: 0.75rem;
+      border-radius: 4px;
+      margin-top: 0.5rem;
+    }
+    .tabs { display: flex; gap: 0; border-bottom: 2px solid var(--border); margin-bottom: 1rem; }
+    .tab {
+      padding: 0.5rem 1rem;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      border-bottom: 2px solid transparent;
+      margin-bottom: -2px;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .tab:hover { color: var(--text); }
+    .tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+    /* ONT Query results */
+    .ont-result-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+      margin-top: 0.75rem;
+    }
+    .ont-result-table th, .ont-result-table td {
+      padding: 0.4rem 0.6rem;
+      border: 1px solid var(--border);
+      text-align: left;
+    }
+    .ont-result-table th {
+      background: var(--bg);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    .ont-info-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.5rem;
+      margin-top: 0.5rem;
+    }
+    .ont-info-item {
+      background: var(--bg);
+      padding: 0.4rem 0.6rem;
+      border-radius: 4px;
+    }
+    .ont-info-item .label { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; }
+    .ont-info-item .value { font-weight: 600; }
+    .success-msg {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      color: var(--success);
+      padding: 0.75rem;
+      border-radius: 4px;
+      margin-top: 0.5rem;
+    }
+    @media (max-width: 640px) {
+      .form-grid { grid-template-columns: 1fr; }
+      .stats-grid { grid-template-columns: 1fr 1fr; }
+      .progress-info { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header>
+      <div class="container">
+        <h1>⚡ OLT Perf Tester</h1>
+        <small>SNMP performance testing for Huawei / ZTE OLTs</small>
+      </div>
+    </header>
+
+    <div class="container">
+      <!-- CONFIGURATION FORM -->
+      <div class="card" v-if="view === 'config'">
+        <h2>⚙️ Test Configuration</h2>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>OLT Model</label>
+            <select v-model="config.olt_model">
+              <option value="huawei">Huawei MA5800</option>
+              <option value="zte">ZTE C600</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Execution Mode</label>
+            <select v-model="config.mode">
+              <option value="provision">Simple Provisioning</option>
+              <option value="migration">Full Migration</option>
+              <option value="migration_two_step">Two-Step Migration</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>OLT IP Address</label>
+            <input type="text" v-model="config.olt_host" placeholder="10.0.0.1">
+          </div>
+          <div class="form-group">
+            <label>SNMP Community</label>
+            <input type="text" v-model="config.snmp_community" placeholder="public">
+          </div>
+          <div class="form-group">
+            <label>SNMP Port</label>
+            <input type="number" v-model.number="config.snmp_port" min="1" max="65535">
+          </div>
+          <div class="form-group">
+            <label>Shelf</label>
+            <input type="number" v-model.number="config.shelf" min="0">
+          </div>
+          <div class="form-group">
+            <label>Slot</label>
+            <input type="number" v-model.number="config.slot" min="0">
+          </div>
+          <div class="form-group">
+            <label>PON Ports (comma-separated)</label>
+            <input type="text" v-model="ponPortsStr" placeholder="0,1,2">
+          </div>
+          <div class="form-group">
+            <label>ONTs per Port</label>
+            <input type="number" v-model.number="config.onts_per_port" min="1" max="128">
+          </div>
+          <div class="form-group">
+            <label>Serial Prefix</label>
+            <input type="text" v-model="config.serial_prefix" maxlength="8" placeholder="TEST">
+          </div>
+          <div class="form-group">
+            <label>Line Profile</label>
+            <input type="text" v-model="config.line_profile">
+          </div>
+          <div class="form-group">
+            <label>Service Profile</label>
+            <input type="text" v-model="config.service_profile">
+          </div>
+          <div class="form-group">
+            <label>Management VLAN</label>
+            <input type="number" v-model.number="config.mgmt_vlan" min="1" max="4094">
+          </div>
+          <div class="form-group">
+            <label>HSI VLAN</label>
+            <input type="number" v-model.number="config.hsi_vlan" min="1" max="4094">
+          </div>
+          <div class="form-group">
+            <label>Traffic Profile Index</label>
+            <input type="number" v-model.number="config.traffic_profile_index" min="0">
+          </div>
+          <div class="form-group">
+            <label>IPTV US Traffic Index</label>
+            <input type="number" v-model.number="config.iptv_us_traffic_index" min="0">
+          </div>
+          <div class="form-group">
+            <label>IPTV DS Traffic Index</label>
+            <input type="number" v-model.number="config.iptv_ds_traffic_index" min="0">
+          </div>
+          <div class="form-group">
+            <label>SNMP Timeout (s)</label>
+            <input type="number" v-model.number="config.snmp_timeout" min="1" max="120" step="0.5">
+          </div>
+          <div class="form-group">
+            <label>SNMP Retries</label>
+            <input type="number" v-model.number="config.snmp_retries" min="0" max="10">
+          </div>
+          <div class="form-group">
+            <label>Concurrency Level</label>
+            <input type="number" v-model.number="config.concurrency_level" min="1" max="64">
+          </div>
+          <div class="form-group checkbox-group">
+            <input type="checkbox" id="cpu_mon" v-model="config.cpu_monitor_enabled">
+            <label for="cpu_mon">CPU Monitoring</label>
+          </div>
+        </div>
+        <!-- Sub-options for two-step migration -->
+        <div v-if="config.mode === 'migration_two_step'" style="margin-top: 1rem; padding: 0.75rem; background: var(--bg); border-radius: var(--radius);">
+          <label style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase;">Select Step</label>
+          <div style="display: flex; gap: 0.5rem; margin-top: 0.5rem;">
+            <button class="btn" :class="migrationStep === 1 ? 'btn-primary' : 'btn-success'" @click="migrationStep = 1" style="flex:1;">
+              Step 1: Provisioning
+            </button>
+            <button class="btn" :class="migrationStep === 2 ? 'btn-primary' : 'btn-success'" @click="migrationStep = 2" style="flex:1;">
+              Step 2: Migration
+            </button>
+          </div>
+        </div>
+
+        <!-- Step 2: CSV upload form -->
+        <div v-if="config.mode === 'migration_two_step' && migrationStep === 2" style="margin-top: 0.75rem; padding: 0.75rem; background: var(--bg); border-radius: var(--radius);">
+          <div class="form-group">
+            <label>CSV File (from Step 1)</label>
+            <input type="file" accept=".csv" @change="step2CsvFile = $event.target.files[0]" style="font-size: 0.9rem;">
+          </div>
+          <div class="btn-group">
+            <button class="btn btn-primary" @click="startStep2" :disabled="step2Loading || !step2CsvFile">
+              {{ step2Loading ? '⏳ Running Step 2...' : '🔄 Start Migration (Step 2)' }}
+            </button>
+          </div>
+          <div class="error-msg" v-if="step2Error">{{ step2Error }}</div>
+
+          <!-- Step 2 results -->
+          <div v-if="step2Result" style="margin-top: 1rem;">
+            <h3 style="font-size: 0.95rem; color: var(--primary); margin-bottom: 0.5rem;">Migration Report — Step 2</h3>
+            <div class="stats-grid">
+              <div class="stat-card">
+                <div class="stat-label">Migration Window</div>
+                <div class="stat-value highlight">{{ formatTime(step2Result.migration_window_time_s) }}</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">Total ONTs</div>
+                <div class="stat-value">{{ step2Result.total_onts }}</div>
+              </div>
+            </div>
+            <div class="stats-grid">
+              <div class="stat-card">
+                <div class="stat-label">Deprovisioning</div>
+                <div class="stat-value">{{ formatTime(step2Result.deprovision.wall_clock_time_s) }}</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">Deprov. Success</div>
+                <div class="stat-value" style="color:var(--success)">{{ step2Result.deprovision.success_count }}</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">Deprov. Errors</div>
+                <div class="stat-value" :style="{ color: step2Result.deprovision.error_count > 0 ? 'var(--danger)' : 'var(--success)' }">{{ step2Result.deprovision.error_count }}</div>
+              </div>
+            </div>
+            <div class="stats-grid">
+              <div class="stat-card">
+                <div class="stat-label">Reprovisioning</div>
+                <div class="stat-value">{{ formatTime(step2Result.reprovision.wall_clock_time_s) }}</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">Reprov. Success</div>
+                <div class="stat-value" style="color:var(--success)">{{ step2Result.reprovision.success_count }}</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">Reprov. Errors</div>
+                <div class="stat-value" :style="{ color: step2Result.reprovision.error_count > 0 ? 'var(--danger)' : 'var(--success)' }">{{ step2Result.reprovision.error_count }}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="btn-group" v-if="config.mode !== 'migration_two_step' || migrationStep === 1">
+          <button class="btn btn-primary" @click="startTest" :disabled="running">
+            {{ config.mode === 'migration' ? '🔄 Start Migration' : config.mode === 'migration_two_step' ? '▶️ Start Step 1 (Provisioning)' : '▶️ Start Test' }}
+          </button>
+        </div>
+        <div class="error-msg" v-if="errorMsg">{{ errorMsg }}</div>
+      </div>
+
+      <!-- ONT QUERY PANEL -->
+      <div class="card" v-if="view === 'config'">
+        <h2>🔍 ONT Query</h2>
+        <div class="form-grid">
+          <div class="form-group full">
+            <label>Serial Number</label>
+            <input type="text" v-model="ontQuery.serial_number" placeholder="HWTC12345678" required>
+          </div>
+          <div class="form-group">
+            <label>OLT IP Address</label>
+            <input type="text" v-model="ontQuery.olt_host" placeholder="10.0.0.1">
+          </div>
+          <div class="form-group">
+            <label>SNMP Community</label>
+            <input type="text" v-model="ontQuery.snmp_community" placeholder="public">
+          </div>
+          <div class="form-group">
+            <label>SNMP Port</label>
+            <input type="number" v-model.number="ontQuery.snmp_port" min="1" max="65535">
+          </div>
+          <div class="form-group">
+            <label>OLT Model</label>
+            <select v-model="ontQuery.olt_model">
+              <option value="huawei">Huawei MA5800</option>
+              <option value="zte">ZTE C600</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Shelf</label>
+            <input type="number" v-model.number="ontQuery.shelf" min="0">
+          </div>
+          <div class="form-group">
+            <label>Slot</label>
+            <input type="number" v-model.number="ontQuery.slot" min="0">
+          </div>
+          <div class="form-group">
+            <label>PON Port</label>
+            <input type="number" v-model.number="ontQuery.pon_port" min="0">
+          </div>
+        </div>
+        <div class="btn-group">
+          <button class="btn btn-primary" @click="queryOnt" :disabled="ontQueryLoading || !ontQuery.serial_number.trim()">
+            {{ ontQueryLoading ? '⏳ Querying...' : '🔍 Query' }}
+          </button>
+        </div>
+        <div class="error-msg" v-if="ontQueryError">{{ ontQueryError }}</div>
+
+        <!-- ONT Query Results -->
+        <div v-if="ontQueryResult" style="margin-top: 1rem;">
+          <div class="success-msg" v-if="ontQueryResult.found">
+            ONT found: {{ ontQueryResult.serial_number }}
+          </div>
+
+          <h3 style="font-size: 0.95rem; margin-top: 0.75rem; color: var(--primary);">ONT Information</h3>
+          <div class="ont-info-grid">
+            <div class="ont-info-item" v-for="(val, key) in ontQueryResult.ont_info" :key="key">
+              <div class="label">{{ key }}</div>
+              <div class="value">{{ val }}</div>
+            </div>
+          </div>
+
+          <div v-if="ontQueryResult.service_ports && ontQueryResult.service_ports.length > 0" style="margin-top: 0.75rem;">
+            <h3 style="font-size: 0.95rem; color: var(--primary);">Service Ports</h3>
+            <table class="ont-result-table">
+              <thead>
+                <tr>
+                  <th v-for="key in Object.keys(ontQueryResult.service_ports[0])" :key="key">{{ key }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="(sp, idx) in ontQueryResult.service_ports" :key="idx">
+                  <td v-for="key in Object.keys(ontQueryResult.service_ports[0])" :key="key">{{ sp[key] }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- PROGRESS PANEL -->
+      <div class="card" v-if="view === 'progress'">
+        <h2>📊 Real-Time Progress</h2>
+        <div v-if="currentPhase" style="margin-bottom:0.5rem;">
+          <span class="phase-badge" :class="'phase-' + currentPhaseNumber">
+            Phase {{ currentPhaseNumber }}: {{ currentPhaseLabel }}
+          </span>
+        </div>
+        <div class="progress-bar-container">
+          <div class="progress-bar-fill" :style="{ width: progressPercent + '%' }"></div>
+          <div class="progress-bar-text">{{ progressPercent.toFixed(1) }}%</div>
+        </div>
+        <div class="progress-info">
+          <div class="progress-stat">
+            <div class="label">Status</div>
+            <div class="value">{{ statusLabel }}</div>
+          </div>
+          <div class="progress-stat">
+            <div class="label">Completed ONTs</div>
+            <div class="value">{{ completedOnts }}</div>
+          </div>
+          <div class="progress-stat">
+            <div class="label">Errors</div>
+            <div class="value" :style="{ color: errorCount > 0 ? 'var(--danger)' : 'inherit' }">{{ errorCount }}</div>
+          </div>
+          <div class="progress-stat" v-if="currentPort !== null">
+            <div class="label">PON Port</div>
+            <div class="value">{{ currentPort }}</div>
+          </div>
+        </div>
+        <div class="event-log" ref="eventLog">
+          <div v-for="(ev, i) in eventLog" :key="i" :class="ev.cls">{{ ev.text }}</div>
+        </div>
+        <div class="btn-group">
+          <button class="btn btn-danger" @click="cancelView" v-if="!running">
+            ← Back to Configuration
+          </button>
+          <button class="btn btn-danger" @click="goHome" v-if="!running && errorCount > 0">
+            🏠 Home
+          </button>
+        </div>
+      </div>
+
+      <!-- RESULTS PANEL -->
+      <div class="card" v-if="view === 'results'">
+        <h2>📋 Results</h2>
+        <div v-if="results">
+          <div class="stats-grid">
+            <div class="stat-card" v-if="results.mode === 'migration'">
+              <div class="stat-label">Migration Window</div>
+              <div class="stat-value highlight">{{ formatTime(results.migration_window_time_s) }}</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Total Time</div>
+              <div class="stat-value">{{ formatTime(results.mode === 'migration' ? results.total_time_s : results.wall_clock_time_s) }}</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Total ONTs</div>
+              <div class="stat-value">{{ results.total_onts }}</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Concurrency</div>
+              <div class="stat-value">{{ results.concurrency_level }}</div>
+            </div>
+            <div class="stat-card" v-if="results.mode === 'provision'">
+              <div class="stat-label">Successful</div>
+              <div class="stat-value" style="color:var(--success)">{{ results.success_count }}</div>
+            </div>
+            <div class="stat-card" v-if="results.mode === 'provision'">
+              <div class="stat-label">Errors</div>
+              <div class="stat-value" :style="{ color: results.error_count > 0 ? 'var(--danger)' : 'var(--success)' }">{{ results.error_count }}</div>
+            </div>
+          </div>
+
+          <div class="tabs">
+            <div class="tab" :class="{ active: resultsTab === 'report' }" @click="resultsTab = 'report'">Report</div>
+            <div class="tab" :class="{ active: resultsTab === 'raw' }" @click="resultsTab = 'raw'">JSON</div>
+          </div>
+
+          <div v-if="resultsTab === 'report'" class="report-text">{{ results.console_report }}</div>
+          <div v-if="resultsTab === 'raw'" class="report-text">{{ JSON.stringify(results, null, 2) }}</div>
+
+          <div class="btn-group">
+            <button class="btn btn-success" @click="exportCsv">📥 Export CSV</button>
+            <button class="btn btn-primary" @click="newTest">🔄 New Test</button>
+            <button class="btn btn-danger" @click="goHome">🏠 Home</button>
+          </div>
+        </div>
+        <div v-else-if="resultError">
+          <div class="error-msg">{{ resultError }}</div>
+          <div class="btn-group">
+            <button class="btn btn-danger" @click="goHome">🏠 Home</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  const { createApp, ref, reactive, computed, nextTick, onBeforeUnmount } = Vue;
+
+  createApp({
+    setup() {
+      // --- State ---
+      const view = ref('config');
+      const running = ref(false);
+      const errorMsg = ref('');
+      const resultsTab = ref('report');
+      const results = ref(null);
+      const resultError = ref('');
+      const eventLog = ref([]);
+      const eventLogEl = ref(null);
+
+      // Progress tracking
+      const progressPercent = ref(0);
+      const completedOnts = ref(0);
+      const errorCount = ref(0);
+      const currentPort = ref(null);
+      const currentPhase = ref('');
+      const currentPhaseNumber = ref(0);
+      const statusLabel = ref('Starting...');
+
+      // SSE reference
+      let evtSource = null;
+
+      // Config form
+      const config = reactive({
+        olt_model: 'huawei',
+        mode: 'provision',
+        olt_host: 'simulator',
+        snmp_community: 'public',
+        snmp_port: 10161,
+        shelf: 0,
+        slot: 0,
+        onts_per_port: 64,
+        serial_prefix: 'TEST',
+        line_profile: 'DEFAULT-LINE',
+        service_profile: 'DEFAULT-SRV',
+        mgmt_vlan: 100,
+        hsi_vlan: 200,
+        traffic_profile_index: 1,
+        iptv_us_traffic_index: 2,
+        iptv_ds_traffic_index: 3,
+        snmp_timeout: 15.0,
+        snmp_retries: 0,
+        concurrency_level: 1,
+        cpu_monitor_enabled: false,
+      });
+      const ponPortsStr = ref('0');
+
+      // ONT Query state
+      const ontQuery = reactive({
+        serial_number: '',
+        olt_host: config.olt_host,
+        snmp_community: config.snmp_community,
+        snmp_port: config.snmp_port,
+        olt_model: config.olt_model,
+        shelf: 0,
+        slot: 0,
+        pon_port: 0,
+      });
+      const ontQueryResult = ref(null);
+      const ontQueryError = ref('');
+      const ontQueryLoading = ref(false);
+
+      // Migration two-step state
+      const migrationStep = ref(1);
+      const step2CsvFile = ref(null);
+      const step2Loading = ref(false);
+      const step2Result = ref(null);
+      const step2Error = ref('');
+
+      // Computed pon_ports array
+      const ponPortsArray = computed(() => {
+        return ponPortsStr.value
+          .split(',')
+          .map(s => parseInt(s.trim(), 10))
+          .filter(n => !isNaN(n));
+      });
+
+      const currentPhaseLabel = computed(() => {
+        const labels = {
+          provision: 'Provisioning',
+          deprovision: 'Deprovisioning',
+          reprovision: 'Reprovisioning',
+        };
+        return labels[currentPhase.value] || currentPhase.value;
+      });
+
+      // --- Helpers ---
+      function formatTime(seconds) {
+        if (seconds == null) return '-';
+        if (seconds < 1) return (seconds * 1000).toFixed(0) + ' ms';
+        if (seconds < 60) return seconds.toFixed(2) + ' s';
+        const m = Math.floor(seconds / 60);
+        const s = (seconds % 60).toFixed(1);
+        return m + 'm ' + s + 's';
+      }
+
+      function addLog(text, cls) {
+        eventLog.value.push({ text, cls: cls || '' });
+        if (eventLog.value.length > 500) eventLog.value.shift();
+        nextTick(() => {
+          const el = eventLogEl.value;
+          if (el) el.scrollTop = el.scrollHeight;
+        });
+      }
+
+      function resetProgress() {
+        progressPercent.value = 0;
+        completedOnts.value = 0;
+        errorCount.value = 0;
+        currentPort.value = null;
+        currentPhase.value = '';
+        currentPhaseNumber.value = 0;
+        statusLabel.value = 'Starting...';
+        eventLog.value = [];
+      }
+
+      // --- SSE ---
+      function connectSSE() {
+        if (evtSource) evtSource.close();
+        evtSource = new EventSource('/api/events');
+
+        evtSource.addEventListener('test_progress', (e) => {
+          try {
+            const d = JSON.parse(e.data);
+            if (d.percent_complete != null) progressPercent.value = d.percent_complete;
+            if (d.completed_onts != null) completedOnts.value = d.completed_onts;
+            if (d.current_port != null) currentPort.value = d.current_port;
+          } catch (_) {}
+        });
+
+        evtSource.addEventListener('ont_start', (e) => {
+          try {
+            const d = JSON.parse(e.data);
+            addLog('[ONT] Start → Port:' + d.pon_port + ' ONT:' + d.ont_id);
+          } catch (_) {}
+        });
+
+        evtSource.addEventListener('ont_complete', (e) => {
+          try {
+            const d = JSON.parse(e.data);
+            const status = d.success ? '✓' : '✗';
+            const cls = d.success ? 'ev-complete' : 'ev-error';
+            addLog('[ONT] ' + status + ' Port:' + d.pon_port + ' ONT:' + d.ont_id + ' ' + (d.total_duration_ms || 0).toFixed(1) + 'ms', cls);
+            if (!d.success) errorCount.value++;
+          } catch (_) {}
+        });
+
+        evtSource.addEventListener('deprovision_ont_start', (e) => {
+          try {
+            const d = JSON.parse(e.data);
+            addLog('[DEL] Start → Port:' + d.pon_port + ' ONT:' + d.ont_id);
+          } catch (_) {}
+        });
+
+        evtSource.addEventListener('deprovision_ont_complete', (e) => {
+          try {
+            const d = JSON.parse(e.data);
+            const status = d.success ? '✓' : '✗';
+            const cls = d.success ? 'ev-complete' : 'ev-error';
+            addLog('[DEL] ' + status + ' Port:' + d.pon_port + ' ONT:' + d.ont_id + ' ' + (d.total_duration_ms || 0).toFixed(1) + 'ms', cls);
+            if (!d.success) errorCount.value++;
+          } catch (_) {}
+        });
+
+        evtSource.addEventListener('port_start', (e) => {
+          try {
+            const d = JSON.parse(e.data);
+            currentPort.value = d.pon_port != null ? d.pon_port : d.port;
+            addLog('[PORT] Start PON port ' + currentPort.value);
+          } catch (_) {}
+        });
+
+        evtSource.addEventListener('port_complete', (e) => {
+          try {
+            const d = JSON.parse(e.data);
+            addLog('[PORT] Completed PON port ' + (d.pon_port != null ? d.pon_port : d.port), 'ev-complete');
+          } catch (_) {}
+        });
+
+        evtSource.addEventListener('migration_start', (e) => {
+          addLog('═══ MIGRATION STARTED ═══', 'ev-phase');
+          statusLabel.value = 'Migration in progress';
+        });
+
+        evtSource.addEventListener('migration_phase_start', (e) => {
+          try {
+            const d = JSON.parse(e.data);
+            currentPhase.value = d.phase || '';
+            currentPhaseNumber.value = d.phase_number || 0;
+            addLog('── Phase ' + d.phase_number + ': ' + (d.phase || '') + ' ──', 'ev-phase');
+            statusLabel.value = 'Phase ' + d.phase_number;
+          } catch (_) {}
+        });
+
+        evtSource.addEventListener('migration_phase_complete', (e) => {
+          try {
+            const d = JSON.parse(e.data);
+            addLog('── Phase ' + d.phase_number + ' completed ──', 'ev-phase');
+          } catch (_) {}
+        });
+
+        evtSource.addEventListener('migration_complete', (e) => {
+          addLog('═══ MIGRATION COMPLETED ═══', 'ev-phase');
+        });
+
+        evtSource.addEventListener('error_event', (e) => {
+          try {
+            const d = JSON.parse(e.data);
+            addLog('[ERROR] ' + (d.message || JSON.stringify(d)), 'ev-error');
+            errorCount.value++;
+          } catch (_) {}
+        });
+
+        evtSource.addEventListener('test_end', (e) => {
+          running.value = false;
+          statusLabel.value = 'Completed';
+          if (evtSource) { evtSource.close(); evtSource = null; }
+          fetchResults();
+        });
+
+        evtSource.addEventListener('ping', () => {});
+
+        evtSource.onerror = () => {
+          // On error, poll status to check if test ended
+          setTimeout(pollStatus, 2000);
+        };
+      }
+
+      async function pollStatus() {
+        try {
+          const resp = await fetch('/api/test/status');
+          const data = await resp.json();
+          if (data.status !== 'running') {
+            running.value = false;
+            statusLabel.value = 'Completed';
+            if (evtSource) { evtSource.close(); evtSource = null; }
+            fetchResults();
+          }
+        } catch (_) {}
+      }
+
+      // --- Actions ---
+      async function startTest() {
+        errorMsg.value = '';
+        const ports = ponPortsArray.value;
+        if (ports.length === 0) {
+          errorMsg.value = 'Enter at least one valid PON port.';
+          return;
+        }
+        if (!config.olt_host.trim()) {
+          errorMsg.value = 'Enter the OLT IP address.';
+          return;
+        }
+
+        const body = { ...config, pon_ports: ports };
+        // For two-step migration step 1, send mode as migration_step1
+        if (config.mode === 'migration_two_step') {
+          body.mode = 'migration_step1';
+        }
+        try {
+          const resp = await fetch('/api/test', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+          if (!resp.ok) {
+            const err = await resp.json().catch(() => ({}));
+            errorMsg.value = err.detail || 'Error starting test (HTTP ' + resp.status + ')';
+            return;
+          }
+          running.value = true;
+          resetProgress();
+          statusLabel.value = config.mode === 'migration' ? 'Migration in progress' : 'Running...';
+          view.value = 'progress';
+          connectSSE();
+        } catch (e) {
+          errorMsg.value = 'Could not connect to server: ' + e.message;
+        }
+      }
+
+      async function fetchResults() {
+        resultError.value = '';
+        try {
+          const resp = await fetch('/api/results');
+          if (!resp.ok) {
+            resultError.value = 'No results available.';
+            view.value = 'results';
+            return;
+          }
+          results.value = await resp.json();
+          resultsTab.value = 'report';
+          view.value = 'results';
+        } catch (e) {
+          resultError.value = 'Error fetching results: ' + e.message;
+          view.value = 'results';
+        }
+      }
+
+      function exportCsv() {
+        const a = document.createElement('a');
+        a.href = '/api/results/csv';
+        a.download = '';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      }
+
+      function goHome() {
+        if (evtSource) { evtSource.close(); evtSource = null; }
+        results.value = null;
+        resultError.value = '';
+        errorMsg.value = '';
+        eventLog.value = [];
+        progressPercent.value = 0;
+        completedOnts.value = 0;
+        errorCount.value = 0;
+        currentPort.value = null;
+        currentPhase.value = '';
+        currentPhaseNumber.value = 0;
+        statusLabel.value = 'Starting...';
+        view.value = 'config';
+      }
+
+      function newTest() {
+        results.value = null;
+        resultError.value = '';
+        view.value = 'config';
+      }
+
+      function cancelView() {
+        if (evtSource) { evtSource.close(); evtSource = null; }
+        view.value = 'config';
+      }
+
+      async function queryOnt() {
+        ontQueryError.value = '';
+        ontQueryResult.value = null;
+        ontQueryLoading.value = true;
+        try {
+          const params = new URLSearchParams({
+            serial_number: ontQuery.serial_number,
+            olt_host: ontQuery.olt_host,
+            snmp_community: ontQuery.snmp_community,
+            snmp_port: String(ontQuery.snmp_port),
+            olt_model: ontQuery.olt_model,
+            shelf: String(ontQuery.shelf),
+            slot: String(ontQuery.slot),
+            pon_port: String(ontQuery.pon_port),
+          });
+          const resp = await fetch('/api/ont/query?' + params.toString());
+          if (resp.status === 404) {
+            ontQueryError.value = 'ONT not found';
+            return;
+          }
+          if (resp.status === 502) {
+            ontQueryError.value = 'SNMP connection error';
+            return;
+          }
+          if (!resp.ok) {
+            const err = await resp.json().catch(() => ({}));
+            ontQueryError.value = err.detail || 'Error querying ONT (HTTP ' + resp.status + ')';
+            return;
+          }
+          ontQueryResult.value = await resp.json();
+        } catch (e) {
+          ontQueryError.value = 'Could not connect to server: ' + e.message;
+        } finally {
+          ontQueryLoading.value = false;
+        }
+      }
+
+      async function startStep2() {
+        step2Error.value = '';
+        step2Result.value = null;
+        if (!step2CsvFile.value) {
+          step2Error.value = 'Select a CSV file.';
+          return;
+        }
+        step2Loading.value = true;
+        try {
+          const formData = new FormData();
+          formData.append('csv_file', step2CsvFile.value);
+          formData.append('olt_host', config.olt_host);
+          formData.append('olt_model', config.olt_model);
+          formData.append('snmp_community', config.snmp_community);
+          formData.append('snmp_port', String(config.snmp_port));
+          formData.append('shelf', String(config.shelf));
+          formData.append('slot', String(config.slot));
+          formData.append('line_profile', config.line_profile);
+          formData.append('service_profile', config.service_profile);
+          formData.append('mgmt_vlan', String(config.mgmt_vlan));
+          formData.append('hsi_vlan', String(config.hsi_vlan));
+          formData.append('snmp_timeout', String(config.snmp_timeout));
+          formData.append('snmp_retries', String(config.snmp_retries));
+          formData.append('concurrency_level', String(config.concurrency_level));
+          formData.append('serial_prefix', config.serial_prefix);
+          const resp = await fetch('/api/migration/step2', {
+            method: 'POST',
+            body: formData,
+          });
+          if (resp.status === 422) {
+            const err = await resp.json().catch(() => ({}));
+            step2Error.value = err.detail || 'CSV validation error.';
+            return;
+          }
+          if (!resp.ok) {
+            const err = await resp.json().catch(() => ({}));
+            step2Error.value = err.detail || 'Error running Step 2 (HTTP ' + resp.status + ')';
+            return;
+          }
+          step2Result.value = await resp.json();
+        } catch (e) {
+          step2Error.value = 'Could not connect to server: ' + e.message;
+        } finally {
+          step2Loading.value = false;
+        }
+      }
+
+      onBeforeUnmount(() => {
+        if (evtSource) evtSource.close();
+      });
+
+      return {
+        view, running, errorMsg, config, ponPortsStr,
+        progressPercent, completedOnts, errorCount, currentPort,
+        currentPhase, currentPhaseNumber, currentPhaseLabel, statusLabel,
+        eventLog, eventLogEl: eventLogEl,
+        results, resultError, resultsTab,
+        ontQuery, ontQueryResult, ontQueryError, ontQueryLoading, queryOnt,
+        migrationStep, step2CsvFile, step2Loading, step2Result, step2Error, startStep2,
+        startTest, exportCsv, newTest, goHome, cancelView, formatTime,
+      };
+    },
+    // Template ref binding
+    mounted() {
+      this.$refs.eventLog && (this.eventLogEl = this.$refs.eventLog);
+    },
+  }).mount('#app');
+  </script>
+</body>
+</html>

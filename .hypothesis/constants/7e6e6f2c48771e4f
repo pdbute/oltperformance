@@ -1,0 +1,4 @@
+# file: /Users/pablo/Documents/Repositorios/oltperformance/olt_perf_tester/web/app.py
+# hypothesis_version: 6.151.10
+
+['/', 'OLT Perf Tester API', 'static']

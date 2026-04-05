@@ -1,0 +1,4 @@
+# file: /Users/pablo/Documents/Repositorios/oltperformance/olt_perf_tester/service.py
+# hypothesis_version: 6.151.10
+
+[0.0, 100.0, 1000.0, '1.3.6.1.2.1.1.1.0', 'completed_onts', 'concurrency_level', 'connectionFailed', 'deprovision', 'error_count', 'failed_onts', 'huawei', 'migration_complete', 'migration_start', 'olt_perf_tester', 'ont_complete', 'ont_id', 'ont_start', 'percent_complete', 'phase', 'phase1_wall_clock_s', 'phase2_wall_clock_s', 'phase3_wall_clock_s', 'phase_number', 'pon_port', 'port_complete', 'port_id', 'port_start', 'provision', 'reprovision', 'serial_number', 'success', 'success_count', 'successful_onts', 'test_progress', 'total_duration_ms', 'total_onts', 'total_time_s', 'trace_id', 'wall_clock_time_s']

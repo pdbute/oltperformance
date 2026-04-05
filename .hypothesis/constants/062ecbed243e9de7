@@ -1,0 +1,4 @@
+# file: /Users/pablo/Documents/Repositorios/oltperformance/olt_perf_tester/web/routes.py
+# hypothesis_version: 6.151.10
+
+[0.0, 15.0, 100, 161, 200, 404, 409, '/api/results', '/api/results/csv', '/api/test', '/api/test/status', 'Content-Disposition', 'DEFAULT-LINE', 'DEFAULT-SRV', 'TEST', 'completed', 'concurrency_level', 'console_report', 'error', 'error_count', 'huawei', 'idle', 'migration', 'migration_report.csv', 'migration_window_ms', 'mode', 'olt_model', 'olt_perf_tester.web', 'ont_id', 'percent_complete', 'phase1_status', 'phase1_total_ms', 'phase2_status', 'phase2_total_ms', 'phase3_status', 'phase3_total_ms', 'pon_port', 'progress', 'provision', 'provision_report.csv', 'running', 'serial_number', 'started', 'status', 'success', 'success_count', 'test_progress', 'text/csv', 'total_ms', 'total_onts', 'total_time_s', 'wall_clock_time_s', 'zte']
