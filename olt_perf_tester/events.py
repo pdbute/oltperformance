@@ -19,6 +19,7 @@ EVENT_TYPES = frozenset({
     "migration_complete",
     "deprovision_ont_start",
     "deprovision_ont_complete",
+    "snmp_operation",
 })
 
 

@@ -1,0 +1,4 @@
+# file: /Users/pablo/Documents/Repositorios/oltperformance/olt_perf_tester/web/multi_olt_routes.py
+# hypothesis_version: 6.151.10
+
+[404, 409, 422, '/api/test/multi', 'Multi-OLT', 'all_done', 'avg_ont_time_ms', 'completed', 'error', 'error_count', 'failed', 'message', 'migration', 'mode', 'olt_count', 'olt_id', 'olt_ids', 'olt_name', 'olts', 'pending', 'progress', 'provision', 'running', 'started', 'status', 'success_count', 'summary', 'test_progress', 'total_onts', 'total_time_s', 'wall_clock_time_s']

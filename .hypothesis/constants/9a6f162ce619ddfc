@@ -1,0 +1,4 @@
+# file: /Users/pablo/Documents/Repositorios/oltperformance/olt_perf_tester/web/auth_routes.py
+# hypothesis_version: 6.151.9
+
+[201, 401, 409, 503, '/api/auth/login', '/api/auth/logout', '/api/auth/users', 'Authorization', 'Bearer ', 'Sesión cerrada', 'created_at', 'detail', 'id', 'username']

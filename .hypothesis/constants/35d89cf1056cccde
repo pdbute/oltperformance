@@ -1,0 +1,4 @@
+# file: /Users/pablo/Documents/Repositorios/oltperformance/olt_perf_tester/web/cli_verify.py
+# hypothesis_version: 6.151.9
+
+[b'\n', b'#', b'>', b'Password:', b'Username:', 0.5, -120, 200, 1000, 4096, '#', '% invalid input', '% parameter error', '% unknown command', '---- More', '>', 'ascii', 'command incomplete', 'display ont info', 'display ont version', 'display ont wan-info', 'enable\n', 'error:', 'error: ', 'failure:', 'huawei', 'no such onu', 'replace', 'show gpon onu state', 'show service-port', 'ssh', 'telnet', 'utf-8', 'vt100', 'zte', '{ <cr>', '}:']

@@ -74,25 +74,25 @@ class TestGenerate:
 class TestToSnmpHex:
     """Tests for the to_snmp_hex static method."""
 
-    def test_output_length_is_16(self) -> None:
+    def test_output_length_is_8_bytes(self) -> None:
         result = SerialNumberGenerator.to_snmp_hex("TEST00000000")
-        assert len(result) == 16
+        assert len(result) == 8
 
-    def test_prefix_hex_encoding(self) -> None:
+    def test_prefix_bytes_encoding(self) -> None:
         result = SerialNumberGenerator.to_snmp_hex("TEST00000000")
         # T=0x54, E=0x45, S=0x53, T=0x54
-        assert result[:8] == "54455354"
+        assert result[:4] == b"TEST"
 
-    def test_suffix_kept_as_is(self) -> None:
+    def test_suffix_hex_to_bytes(self) -> None:
         result = SerialNumberGenerator.to_snmp_hex("TEST00000001")
-        assert result[8:] == "00000001"
+        assert result[4:] == bytes.fromhex("00000001")
 
     def test_full_conversion_example(self) -> None:
         result = SerialNumberGenerator.to_snmp_hex("HWTC12345678")
         # H=0x48, W=0x57, T=0x54, C=0x43
-        assert result[:8] == "48575443"
-        assert result[8:] == "12345678"
-        assert result == "4857544312345678"
+        assert result[:4] == b"HWTC"
+        assert result[4:] == bytes.fromhex("12345678")
+        assert result == b"HWTC" + bytes.fromhex("12345678")
 
     def test_different_serials_produce_different_hex(self) -> None:
         h1 = SerialNumberGenerator.to_snmp_hex("TEST00000000")
@@ -107,6 +107,6 @@ class TestToSnmpHex:
         with pytest.raises(ValueError, match="12 caracteres"):
             SerialNumberGenerator.to_snmp_hex("TOOLONGSERIAL123")
 
-    def test_return_type_is_str(self) -> None:
+    def test_return_type_is_bytes(self) -> None:
         result = SerialNumberGenerator.to_snmp_hex("TEST00000000")
-        assert isinstance(result, str)
+        assert isinstance(result, bytes)

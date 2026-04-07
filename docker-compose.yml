@@ -20,6 +20,7 @@ services:
     environment:
       - OLT_SIMULATOR_HOST=simulator
       - OLT_SIMULATOR_PORT=10161
+      #- AUTH_DISABLED=1
     networks:
       - olt-net
     depends_on:

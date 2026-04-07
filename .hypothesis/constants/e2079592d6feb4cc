@@ -1,0 +1,4 @@
+# file: /Users/pablo/Documents/Repositorios/oltperformance/olt_perf_tester/web/auth.py
+# hypothesis_version: 6.151.9
+
+[28800, 'HS256', 'exp', 'iat', 'jti', 'sub', 'utf-8', 'verify_exp']

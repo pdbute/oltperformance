@@ -1,0 +1,4 @@
+# file: /Users/pablo/Documents/Repositorios/oltperformance/olt_perf_tester/web/health_monitor.py
+# hypothesis_version: 6.151.9
+
+['%Y-%m-%dT%H:%M:%S.%f', 'Unknown SNMP error', 'Z', 'cpu', 'green', 'huawei', 'memory', 'olt_perf_tester', 'red', 'temperature', 'yellow', 'zte']

@@ -144,8 +144,10 @@ class TestCreateOnt:
         engine.create_ont(params)
 
         oid_values = client.set.call_args[0][0]
-        # ifIndex for shelf=1, slot=2, port=3 → int("11010203", 16) = 285278723
-        expected_suffix = "285278723.1"
+        # ifIndex for shelf=1, slot=2, port=3 → 0xFA01_4300 = (0xFA<<24)|(1<<16)|((2*32+3)<<8)
+        from olt_perf_tester.index_calc import huawei_if_index
+        expected_if = huawei_if_index(1, 2, 3)
+        expected_suffix = f"{expected_if}.1"
         assert expected_suffix in oid_values[0][0]
 
 
@@ -374,7 +376,7 @@ class TestProvisionIndicesTracking:
 
         key = (0, 1)
         assert key in engine._provision_indices
-        assert engine._provision_indices[key].mgmt_srv_flow_index == 1
+        assert engine._provision_indices[key].mgmt_srv_flow_index == 2000
 
     def test_hsi_stores_indices(self):
         client = _mock_client()
@@ -386,10 +388,10 @@ class TestProvisionIndicesTracking:
 
         key = (0, 1)
         indices = engine._provision_indices[key]
-        assert indices.mgmt_srv_flow_index == 1
+        assert indices.mgmt_srv_flow_index == 2000
         assert indices.hsi_bundle_index == 1
-        assert indices.hsi_sp1_index == 2
-        assert indices.hsi_sp2_index == 3
+        assert indices.hsi_sp1_index == 2001
+        assert indices.hsi_sp2_index == 2002
 
     def test_full_provision_stores_all_indices(self):
         client = _mock_client()
@@ -400,10 +402,10 @@ class TestProvisionIndicesTracking:
         key = (2, 5)
         assert key in engine._provision_indices
         indices = engine._provision_indices[key]
-        assert indices.mgmt_srv_flow_index == 1
+        assert indices.mgmt_srv_flow_index == 2000
         assert indices.hsi_bundle_index == 1
-        assert indices.hsi_sp1_index == 2
-        assert indices.hsi_sp2_index == 3
+        assert indices.hsi_sp1_index == 2001
+        assert indices.hsi_sp2_index == 2002
 
     def test_multiple_onts_tracked_separately(self):
         client = _mock_client()
@@ -588,8 +590,9 @@ class TestDeleteOnt:
         engine.delete_ont(params)
 
         oid_values = client.set.call_args[0][0]
-        # ifIndex for shelf=1, slot=2, port=3 → 285278723
-        assert "285278723.7" in oid_values[0][0]
+        from olt_perf_tester.index_calc import huawei_if_index
+        expected_if = huawei_if_index(1, 2, 3)
+        assert f"{expected_if}.7" in oid_values[0][0]
 
     def test_snmp_error_returns_failure(self):
         client = _mock_client()

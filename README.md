@@ -207,6 +207,103 @@ The ONT Query panel lets you look up a specific ONT on the OLT by serial number.
 1. **Step 1 (Provisioning)**: Provisions ONTs and stores results in the SQLite ONT Store. Download the CSV with serial numbers.
 2. **Step 2 (Migration)**: Upload the CSV from Step 1. The system validates serials against the ONT Store, then executes deprovision + reprovision sequentially.
 
+## Autenticación
+
+La interfaz web requiere autenticación mediante JWT (JSON Web Token). Al acceder a la aplicación se presenta una pantalla de login donde debés ingresar usuario y contraseña.
+
+### Crear el primer usuario
+
+La aplicación no crea un usuario por defecto. Antes de poder loguearte, necesitás crear el primer usuario manualmente desde la terminal.
+
+#### Opción 1: Comando directo con Python
+
+Con el entorno virtual activado:
+
+```bash
+python3 -c "
+from olt_perf_tester.web.auth import AuthService
+svc = AuthService(db_path='data/olt_perf_tester.db', secret_key='olt-perf-tester-default-secret-key')
+svc.create_user('admin', 'tu_contraseña_segura')
+svc.close()
+print('Usuario creado exitosamente')
+"
+```
+
+Reemplazá `admin` y `tu_contraseña_segura` por el usuario y contraseña que quieras.
+
+#### Opción 2: Desde Docker
+
+Si estás usando Docker, ejecutá:
+
+```bash
+docker-compose exec gui-web python3 -c "
+from olt_perf_tester.web.auth import AuthService
+svc = AuthService(db_path='data/olt_perf_tester.db', secret_key='olt-perf-tester-default-secret-key')
+svc.create_user('admin', 'tu_contraseña_segura')
+svc.close()
+print('Usuario creado exitosamente')
+"
+```
+
+#### Opción 3: Desactivar autenticación temporalmente
+
+Si preferís usar la app sin login (por ejemplo en desarrollo), arrancá el servidor con la variable de entorno `AUTH_DISABLED`:
+
+```bash
+AUTH_DISABLED=1 python3 -m uvicorn olt_perf_tester.web.app:app --host 0.0.0.0 --port 8080
+```
+
+O en Docker, agregá la variable en `docker-compose.yml`:
+
+```yaml
+environment:
+  - AUTH_DISABLED=1
+```
+
+### Iniciar sesión
+
+1. Abrí la aplicación en el navegador (`http://localhost:8080`)
+2. Se muestra la pantalla de login
+3. Ingresá el usuario y contraseña que creaste
+4. Hacé clic en "Iniciar Sesión"
+
+El token JWT se guarda automáticamente en `localStorage` del navegador y tiene una validez de 8 horas. Cuando expire, la app te redirige al login automáticamente.
+
+### Cerrar sesión
+
+Hacé clic en el botón de logout en la sidebar. Esto invalida el token activo en el servidor.
+
+### Crear usuarios adicionales
+
+Una vez logueado, podés crear más usuarios desde la API:
+
+```bash
+curl -X POST http://localhost:8080/api/auth/users \
+  -H "Authorization: Bearer <tu_token_jwt>" \
+  -H "Content-Type: application/json" \
+  -d '{"username": "nuevo_usuario", "password": "contraseña_segura"}'
+```
+
+O repetir el procedimiento de creación por terminal descrito arriba.
+
+### Configurar el secret key del JWT
+
+Por defecto se usa una clave genérica. En producción, configurá una clave segura con la variable de entorno:
+
+```bash
+JWT_SECRET_KEY=mi_clave_secreta_muy_larga python3 -m uvicorn olt_perf_tester.web.app:app
+```
+
+Usá la misma clave al crear usuarios y al arrancar el servidor.
+
+### Resumen de endpoints de autenticación
+
+| Método | Endpoint | Descripción | Protegido |
+|--------|----------|-------------|-----------|
+| `POST` | `/api/auth/login` | Login, retorna token JWT | No |
+| `POST` | `/api/auth/logout` | Invalida el token activo | Sí |
+| `POST` | `/api/auth/users` | Crea un nuevo usuario | Sí |
+
 ## Project Structure
 
 ```

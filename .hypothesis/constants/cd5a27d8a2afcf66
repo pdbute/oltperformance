@@ -1,0 +1,4 @@
+# file: /Users/pablo/Documents/Repositorios/oltperformance/olt_perf_tester/web/app.py
+# hypothesis_version: 6.151.9
+
+[401, '/', '/api/', '/api/auth/login', '/api/events', '/docs', '/openapi.json', '/redoc', '/static/', '1', '2.0.0', 'AUTH_DISABLED', 'Alarmas', 'Auth', 'Authorization', 'Bearer ', 'Consulta ONT', 'Dashboard Histórico', 'Eventos SSE', 'Gestión OLT', 'Importación CSV', 'JWT_SECRET_KEY', 'Migración', 'Multi-OLT', 'OLT Perf Tester API', 'OLT_DB_PATH', 'Programador', 'Pruebas', 'Salud', 'Verificación CLI', 'description', 'detail', 'http', 'name', 'olt_perf_tester.web', 'shutdown', 'startup', 'static', 'sub']

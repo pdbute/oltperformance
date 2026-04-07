@@ -1,0 +1,19 @@
+kind: Service
+apiVersion: v1
+metadata:
+  name: addrnormalizer-service
+  namespace: infraco-uat
+  labels:
+    app: addrnormalizer
+spec:
+  ports:
+    - name: addrnormalizer
+      protocol: TCP
+      port: 8000
+      targetPort: 8000
+  internalTrafficPolicy: Cluster
+  type: ClusterIP
+  ipFamilyPolicy: SingleStack
+  sessionAffinity: None
+  selector:
+    app: addrnormalizer

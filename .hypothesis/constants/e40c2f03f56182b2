@@ -1,0 +1,4 @@
+# file: /Users/pablo/Documents/Repositorios/oltperformance/olt_perf_tester/web/cli_routes.py
+# hypothesis_version: 6.151.9
+
+[404, 422, '/api/cli/execute', 'Verificación CLI', 'commands', 'olt_model', 'ssh', 'telnet']

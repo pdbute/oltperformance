@@ -1,0 +1,4 @@
+# file: /Users/pablo/Documents/Repositorios/oltperformance/olt_perf_tester/web/app.py
+# hypothesis_version: 6.151.9
+
+[401, '/', '/api/auth/login', '/api/events', '/docs', '/openapi.json', '/redoc', '/static/', '1', 'AUTH_DISABLED', 'Authorization', 'Bearer ', 'JWT_SECRET_KEY', 'OLT Perf Tester API', 'OLT_DB_PATH', 'detail', 'http', 'olt_perf_tester.web', 'shutdown', 'startup', 'static', 'sub']

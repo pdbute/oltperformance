@@ -1,0 +1,4 @@
+# file: /Users/pablo/Documents/Repositorios/oltperformance/olt_perf_tester/web/history_routes.py
+# hypothesis_version: 6.151.9
+
+[404, 503, '/api/history', '/chart-data', '/{record_id}', 'Dashboard Histórico', 'avg_ont_time_ms', 'concurrency_level', 'config_json', 'console_report', 'created_at', 'datasets', 'error_count', 'id', 'labels', 'migration_window_s', 'mode', 'olt_host', 'olt_model', 'success_count', 'timestamp', 'total_onts', 'wall_clock_time_s']

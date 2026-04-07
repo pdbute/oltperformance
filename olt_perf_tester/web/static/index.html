@@ -3,52 +3,253 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>OLT Perf Tester</title>
+  <title>OLT Tools</title>
   <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
   <style>
     :root {
       --primary: #2563eb;
       --primary-dark: #1d4ed8;
+      --primary-light: #dbeafe;
       --success: #16a34a;
+      --success-light: #dcfce7;
       --danger: #dc2626;
+      --danger-light: #fee2e2;
       --warning: #d97706;
-      --bg: #f8fafc;
+      --warning-light: #fef3c7;
+      --bg: #f1f5f9;
       --card: #ffffff;
       --border: #e2e8f0;
       --text: #1e293b;
       --text-muted: #64748b;
-      --radius: 8px;
+      --radius: 10px;
+      --sidebar-width: 260px;
+      --header-height: 56px;
     }
+    /* ── Dark Mode ── */
+    :root.dark {
+      --primary: #3b82f6;
+      --primary-dark: #2563eb;
+      --primary-light: #1e3a5f;
+      --success: #22c55e;
+      --success-light: #14532d;
+      --danger: #ef4444;
+      --danger-light: #450a0a;
+      --warning: #f59e0b;
+      --warning-light: #451a03;
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --text-muted: #94a3b8;
+    }
+    :root.dark .form-group input,
+    :root.dark .form-group select,
+    :root.dark .form-group textarea {
+      background: #0f172a;
+      color: #e2e8f0;
+      border-color: #334155;
+    }
+    :root.dark .login-wrapper {
+      background: linear-gradient(135deg, #0f172a 0%, #020617 100%);
+    }
+    :root.dark .login-card {
+      background: #1e293b;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+    }
+    :root.dark .login-error {
+      background: #450a0a;
+      border-color: #7f1d1d;
+    }
+    :root.dark .error-msg {
+      background: #450a0a;
+      border-color: #7f1d1d;
+    }
+    :root.dark .success-msg {
+      background: #14532d;
+      border-color: #166534;
+    }
+    :root.dark .progress-bar-container {
+      background: #334155;
+    }
+
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
       line-height: 1.5;
+      transition: background-color 0.08s ease, color 0.08s ease;
     }
-    .container { max-width: 960px; margin: 0 auto; padding: 1rem; }
-    header {
-      background: var(--primary);
-      color: white;
-      padding: 1rem 0;
-      margin-bottom: 1.5rem;
+
+    /* ── Layout ── */
+    .app-layout {
+      display: flex;
+      min-height: 100vh;
     }
-    header h1 { font-size: 1.4rem; font-weight: 600; }
-    header small { opacity: 0.8; font-size: 0.85rem; }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      width: var(--sidebar-width);
+      background: #1e293b;
+      color: #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      z-index: 100;
+      transition: transform 0.25s ease;
+    }
+    .sidebar-header {
+      padding: 1rem 1.1rem;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .sidebar-header h1 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .sidebar-header small {
+      font-size: 0.72rem;
+      color: #94a3b8;
+      display: block;
+      margin-top: 0.15rem;
+    }
+    .sidebar-nav {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0.5rem 0;
+    }
+    .sidebar-nav::-webkit-scrollbar { width: 4px; }
+    .sidebar-nav::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 2px; }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.6rem 1.1rem;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: #94a3b8;
+      transition: all 0.15s;
+      border-left: 3px solid transparent;
+      position: relative;
+      user-select: none;
+    }
+    .nav-item:hover {
+      background: rgba(255,255,255,0.05);
+      color: #e2e8f0;
+    }
+    .nav-item.active {
+      background: rgba(37,99,235,0.15);
+      color: #60a5fa;
+      border-left-color: #60a5fa;
+      font-weight: 600;
+    }
+    .nav-item .nav-icon { font-size: 1rem; width: 1.4rem; text-align: center; flex-shrink: 0; }
+    .nav-item .nav-label { flex: 1; }
+    .nav-badge {
+      background: var(--danger);
+      color: #fff;
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 0.1rem 0.4rem;
+      border-radius: 999px;
+      min-width: 1.2rem;
+      text-align: center;
+      line-height: 1.3;
+    }
+    .nav-spinner {
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(255,255,255,0.2);
+      border-top-color: #60a5fa;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0; } }
+    .sidebar-footer {
+      padding: 0.75rem 1.1rem;
+      border-top: 1px solid rgba(255,255,255,0.08);
+      font-size: 0.7rem;
+      color: #64748b;
+    }
+
+    /* ── Main Content ── */
+    .main-content {
+      flex: 1;
+      margin-left: var(--sidebar-width);
+      padding: 1.5rem;
+      min-height: 100vh;
+    }
+    .main-content .page-header {
+      margin-bottom: 1.25rem;
+    }
+    .main-content .page-header h2 {
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .main-content .page-header p {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-top: 0.15rem;
+    }
+
+    /* ── Cards ── */
     .card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: var(--radius);
       padding: 1.25rem;
       margin-bottom: 1rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+      transition: background-color 0.08s ease, border-color 0.08s ease;
     }
-    .card h2 {
-      font-size: 1.1rem;
-      margin-bottom: 1rem;
+    .card h3 {
+      font-size: 1rem;
+      margin-bottom: 0.85rem;
       padding-bottom: 0.5rem;
       border-bottom: 2px solid var(--primary);
       color: var(--primary);
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
     }
+
+    /* ── Collapsible sections ── */
+    .collapsible-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      user-select: none;
+      padding: 0.6rem 0;
+    }
+    .collapsible-header h3 {
+      margin-bottom: 0;
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+    .collapse-icon {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      transition: transform 0.2s;
+    }
+    .collapse-icon.open { transform: rotate(180deg); }
+    .collapsible-body {
+      overflow: hidden;
+      transition: max-height 0.25s ease;
+    }
+
+    /* ── Forms ── */
     .form-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -57,24 +258,25 @@
     .form-group { display: flex; flex-direction: column; }
     .form-group.full { grid-column: 1 / -1; }
     .form-group label {
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       font-weight: 600;
       color: var(--text-muted);
       margin-bottom: 0.25rem;
       text-transform: uppercase;
       letter-spacing: 0.03em;
     }
-    .form-group input, .form-group select {
+    .form-group input, .form-group select, .form-group textarea {
       padding: 0.5rem 0.6rem;
       border: 1px solid var(--border);
-      border-radius: 4px;
-      font-size: 0.9rem;
+      border-radius: 6px;
+      font-size: 0.88rem;
       transition: border-color 0.15s;
+      background: #fff;
     }
-    .form-group input:focus, .form-group select:focus {
+    .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
       outline: none;
       border-color: var(--primary);
-      box-shadow: 0 0 0 2px rgba(37,99,235,0.15);
+      box-shadow: 0 0 0 2px rgba(37,99,235,0.12);
     }
     .checkbox-group {
       flex-direction: row;
@@ -83,15 +285,17 @@
       padding-top: 1.4rem;
     }
     .checkbox-group input[type="checkbox"] { width: 1rem; height: 1rem; }
-    .checkbox-group label { margin-bottom: 0; text-transform: none; font-size: 0.9rem; }
+    .checkbox-group label { margin-bottom: 0; text-transform: none; font-size: 0.88rem; }
+
+    /* ── Buttons ── */
     .btn {
       display: inline-flex;
       align-items: center;
       gap: 0.4rem;
-      padding: 0.6rem 1.4rem;
+      padding: 0.55rem 1.2rem;
       border: none;
-      border-radius: 4px;
-      font-size: 0.9rem;
+      border-radius: 6px;
+      font-size: 0.88rem;
       font-weight: 600;
       cursor: pointer;
       transition: background 0.15s, opacity 0.15s;
@@ -103,8 +307,11 @@
     .btn-success:hover:not(:disabled) { background: #15803d; }
     .btn-danger { background: var(--danger); color: white; }
     .btn-danger:hover:not(:disabled) { background: #b91c1c; }
-    .btn-group { display: flex; gap: 0.5rem; margin-top: 1rem; }
-    /* Progress */
+    .btn-warning { background: var(--warning); color: white; }
+    .btn-sm { padding: 0.35rem 0.8rem; font-size: 0.8rem; }
+    .btn-group { display: flex; gap: 0.5rem; margin-top: 1rem; flex-wrap: wrap; }
+
+    /* ── Progress ── */
     .progress-bar-container {
       background: #e2e8f0;
       border-radius: 999px;
@@ -115,7 +322,7 @@
     }
     .progress-bar-fill {
       height: 100%;
-      background: var(--primary);
+      background: linear-gradient(90deg, var(--primary), #3b82f6);
       border-radius: 999px;
       transition: width 0.3s ease;
       min-width: 0;
@@ -139,7 +346,7 @@
     .progress-stat {
       background: var(--bg);
       padding: 0.5rem 0.75rem;
-      border-radius: 4px;
+      border-radius: 6px;
       text-align: center;
     }
     .progress-stat .label { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; }
@@ -156,26 +363,55 @@
     .phase-badge.phase-1 { background: #2563eb; }
     .phase-badge.phase-2 { background: #d97706; }
     .phase-badge.phase-3 { background: #16a34a; }
-    /* Events log */
+
+    /* ── Event log ── */
     .event-log {
-      max-height: 150px;
+      max-height: 200px;
       overflow-y: auto;
       background: #0f172a;
       color: #94a3b8;
       font-family: 'Courier New', monospace;
       font-size: 0.75rem;
       padding: 0.5rem;
-      border-radius: 4px;
+      border-radius: 6px;
       margin-top: 0.75rem;
     }
     .event-log div { padding: 1px 0; }
     .event-log .ev-error { color: #f87171; }
     .event-log .ev-complete { color: #4ade80; }
     .event-log .ev-phase { color: #facc15; font-weight: bold; }
-    /* Results */
+
+    /* ── SNMP Log Panel ── */
+    .snmp-log {
+      max-height: 300px;
+      overflow-y: auto;
+      background: #0f172a;
+      color: #94a3b8;
+      font-family: 'Courier New', monospace;
+      font-size: 0.73rem;
+      padding: 0.5rem;
+      border-radius: 6px;
+      margin-top: 0.5rem;
+    }
+    .snmp-log div { padding: 1px 0; white-space: nowrap; }
+    .snmp-log .snmp-error { color: #f87171; }
+    .snmp-log .snmp-ok { color: #94a3b8; }
+    .snmp-log-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 0.5rem;
+    }
+    .snmp-log-toolbar .snmp-count {
+      margin-left: auto;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    /* ── Stats / Results ── */
     .stats-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
       gap: 0.75rem;
       margin-bottom: 1rem;
     }
@@ -194,7 +430,7 @@
       font-family: 'Courier New', monospace;
       font-size: 0.78rem;
       padding: 1rem;
-      border-radius: 4px;
+      border-radius: 6px;
       white-space: pre-wrap;
       max-height: 400px;
       overflow-y: auto;
@@ -204,7 +440,16 @@
       border: 1px solid #fecaca;
       color: var(--danger);
       padding: 0.75rem;
-      border-radius: 4px;
+      border-radius: 6px;
+      margin-top: 0.5rem;
+      font-size: 0.88rem;
+    }
+    .success-msg {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      color: var(--success);
+      padding: 0.75rem;
+      border-radius: 6px;
       margin-top: 0.5rem;
     }
     .tabs { display: flex; gap: 0; border-bottom: 2px solid var(--border); margin-bottom: 1rem; }
@@ -220,7 +465,8 @@
     }
     .tab:hover { color: var(--text); }
     .tab.active { color: var(--primary); border-bottom-color: var(--primary); }
-    /* ONT Query results */
+
+    /* ── ONT Query ── */
     .ont-result-table {
       width: 100%;
       border-collapse: collapse;
@@ -247,393 +493,1985 @@
     .ont-info-item {
       background: var(--bg);
       padding: 0.4rem 0.6rem;
-      border-radius: 4px;
+      border-radius: 6px;
     }
     .ont-info-item .label { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; }
     .ont-info-item .value { font-weight: 600; }
-    .success-msg {
-      background: #f0fdf4;
-      border: 1px solid #bbf7d0;
-      color: var(--success);
-      padding: 0.75rem;
-      border-radius: 4px;
-      margin-top: 0.5rem;
+
+    /* ── Placeholder sections ── */
+    .placeholder-section {
+      text-align: center;
+      padding: 3rem 1rem;
+      color: var(--text-muted);
     }
-    @media (max-width: 640px) {
+    .placeholder-section .placeholder-icon { font-size: 3rem; margin-bottom: 0.75rem; }
+    .placeholder-section h3 { font-size: 1.1rem; color: var(--text); margin-bottom: 0.4rem; border: none; padding: 0; }
+    .placeholder-section p { font-size: 0.88rem; }
+
+    /* ── Alarm panel ── */
+    .alarm-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.75rem;
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .alarm-item:hover { background: var(--bg-hover, rgba(0,0,0,0.03)); }
+    .alarm-item:last-child { border-bottom: none; }
+    .alarm-unread { background: rgba(59, 130, 246, 0.05); }
+    .alarm-icon { font-size: 1.1rem; flex-shrink: 0; padding-top: 0.1rem; }
+    .alarm-content { flex: 1; min-width: 0; }
+    .alarm-message { font-size: 0.92rem; font-weight: 500; color: var(--text); margin-bottom: 0.2rem; }
+    .alarm-unread .alarm-message { font-weight: 600; }
+    .alarm-detail { font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 0.3rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .alarm-meta { display: flex; gap: 0.75rem; font-size: 0.78rem; color: var(--text-muted); }
+    .alarm-source { text-transform: uppercase; font-weight: 600; letter-spacing: 0.03em; }
+    .alarm-status { flex-shrink: 0; display: flex; align-items: center; padding-top: 0.3rem; }
+    .alarm-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--primary, #3b82f6); }
+
+    /* ── Multi-OLT ── */
+    .multi-olt-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 0.75rem;
+      margin-top: 0.75rem;
+    }
+    .multi-olt-panel {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.75rem;
+    }
+    .multi-olt-panel h4 {
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .multi-olt-status {
+      display: inline-block;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: white;
+    }
+    .multi-olt-status.pending { background: var(--text-muted); }
+    .multi-olt-status.running { background: var(--primary); }
+    .multi-olt-status.completed { background: var(--success); }
+    .multi-olt-status.failed { background: var(--danger); }
+    .multi-olt-checkbox-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 0.4rem;
+      margin: 0.5rem 0;
+    }
+    .multi-olt-checkbox-item {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.4rem 0.6rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    .multi-olt-checkbox-item:hover { border-color: var(--primary); }
+    .multi-olt-checkbox-item.selected { border-color: var(--primary); background: var(--primary-light); }
+    .multi-olt-checkbox-item input[type="checkbox"] { width: 1rem; height: 1rem; }
+    .multi-olt-checkbox-item .olt-label { font-size: 0.85rem; font-weight: 500; }
+    .multi-olt-checkbox-item .olt-ip { font-size: 0.75rem; color: var(--text-muted); }
+    .compare-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+      margin-top: 0.75rem;
+    }
+    .compare-table th, .compare-table td {
+      padding: 0.5rem 0.6rem;
+      border: 1px solid var(--border);
+      text-align: center;
+    }
+    .compare-table th {
+      background: var(--bg);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    .compare-table td:first-child {
+      text-align: left;
+      font-weight: 600;
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 1024px) {
+      .sidebar { width: 220px; }
+      :root { --sidebar-width: 220px; }
+      .main-content { padding: 1rem; }
+    }
+    @media (max-width: 768px) {
+      .sidebar {
+        transform: translateX(-100%);
+        width: 260px;
+      }
+      .sidebar.open { transform: translateX(0); }
+      :root { --sidebar-width: 0px; }
+      .main-content { margin-left: 0; }
+      .mobile-header { display: flex !important; }
       .form-grid { grid-template-columns: 1fr; }
       .stats-grid { grid-template-columns: 1fr 1fr; }
       .progress-info { grid-template-columns: 1fr 1fr; }
+      .ont-info-grid { grid-template-columns: 1fr; }
+    }
+    .mobile-header {
+      display: none;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.75rem 1rem;
+      background: #1e293b;
+      color: #fff;
+    }
+    .mobile-header button {
+      background: none;
+      border: none;
+      color: #fff;
+      font-size: 1.3rem;
+      cursor: pointer;
+    }
+    .sidebar-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.4);
+      z-index: 99;
+    }
+    .sidebar-overlay.show { display: block; }
+
+    /* ── Dark Mode Toggle ── */
+    .dark-toggle {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 1.1rem;
+      cursor: pointer;
+      font-size: 0.8rem;
+      color: #94a3b8;
+      border: none;
+      background: none;
+      width: 100%;
+      transition: color 0.15s;
+      user-select: none;
+    }
+    .dark-toggle:hover { color: #e2e8f0; }
+
+    /* ── Login Screen ── */
+    .login-wrapper {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+    }
+    .login-card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 2.5rem 2rem;
+      width: 100%;
+      max-width: 380px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+    }
+    .login-card .login-header {
+      text-align: center;
+      margin-bottom: 1.5rem;
+    }
+    .login-card .login-header .login-icon {
+      font-size: 2.5rem;
+      margin-bottom: 0.5rem;
+    }
+    .login-card .login-header h2 {
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .login-card .login-header p {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-top: 0.2rem;
+    }
+    .login-card .form-group {
+      margin-bottom: 1rem;
+    }
+    .login-card .form-group input {
+      width: 100%;
+      padding: 0.6rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.9rem;
+    }
+    .login-card .btn-login {
+      width: 100%;
+      padding: 0.65rem;
+      margin-top: 0.5rem;
+    }
+    .login-error {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: var(--danger);
+      padding: 0.6rem 0.75rem;
+      border-radius: 6px;
+      margin-bottom: 1rem;
+      font-size: 0.85rem;
+      text-align: center;
     }
   </style>
 </head>
 <body>
   <div id="app">
-    <header>
-      <div class="container">
-        <h1>⚡ OLT Perf Tester</h1>
-        <small>SNMP performance testing for Huawei / ZTE OLTs</small>
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- LOGIN SCREEN -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div v-if="!authenticated" class="login-wrapper">
+      <div class="login-card">
+        <div class="login-header">
+          <div class="login-icon">⚡</div>
+          <h2>OLT Perf Tester</h2>
+          <p>Ingresa tus credenciales para continuar</p>
+        </div>
+        <div v-if="loginError" class="login-error">{{ loginError }}</div>
+        <form @submit.prevent="doLogin">
+          <div class="form-group">
+            <label>Usuario</label>
+            <input type="text" v-model="loginUsername" placeholder="admin" autocomplete="username" required>
+          </div>
+          <div class="form-group">
+            <label>Contraseña</label>
+            <input type="password" v-model="loginPassword" placeholder="••••••••" autocomplete="current-password" required>
+          </div>
+          <button type="submit" class="btn btn-primary btn-login" :disabled="loginLoading">
+            {{ loginLoading ? '⏳ Ingresando...' : '🔐 Iniciar Sesión' }}
+          </button>
+        </form>
       </div>
-    </header>
+    </div>
 
-    <div class="container">
-      <!-- CONFIGURATION FORM -->
-      <div class="card" v-if="view === 'config'">
-        <h2>⚙️ Test Configuration</h2>
-        <div class="form-grid">
-          <div class="form-group">
-            <label>OLT Model</label>
-            <select v-model="config.olt_model">
-              <option value="huawei">Huawei MA5800</option>
-              <option value="zte">ZTE C600</option>
-            </select>
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- MAIN APP (only when authenticated) -->
+    <!-- ═══════════════════════════════════════════ -->
+    <template v-if="authenticated">
+    <!-- Mobile header -->
+    <div class="mobile-header">
+      <button @click="sidebarOpen = !sidebarOpen">☰</button>
+      <span style="font-weight:600;">⚡ OLT Perf Tester</span>
+    </div>
+    <div class="sidebar-overlay" :class="{ show: sidebarOpen }" @click="sidebarOpen = false"></div>
+
+    <div class="app-layout">
+      <!-- SIDEBAR -->
+      <aside class="sidebar" :class="{ open: sidebarOpen }">
+        <div class="sidebar-header">
+          <h1>⚡ OLT Perf Tester</h1>
+          <small>SNMP Performance Testing</small>
+        </div>
+        <nav class="sidebar-nav">
+          <div v-for="item in navItems" :key="item.route"
+               class="nav-item" :class="{ active: currentRoute === item.route }"
+               @click="navigate(item.route)">
+            <span class="nav-icon">{{ item.icon }}</span>
+            <span class="nav-label">{{ item.label }}</span>
+            <span v-if="item.route === 'alarms' && unreadAlarmCount > 0" class="nav-badge">{{ unreadAlarmCount }}</span>
+            <span v-if="item.route === 'config' && running" class="nav-spinner"></span>
+            <span v-if="item.route === 'multi' && multiOltRunning" class="nav-spinner"></span>
           </div>
-          <div class="form-group">
-            <label>Execution Mode</label>
-            <select v-model="config.mode">
-              <option value="provision">Simple Provisioning</option>
-              <option value="migration">Full Migration</option>
-              <option value="migration_two_step">Two-Step Migration</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label>OLT IP Address</label>
-            <input type="text" v-model="config.olt_host" placeholder="10.0.0.1">
-          </div>
-          <div class="form-group">
-            <label>SNMP Community</label>
-            <input type="text" v-model="config.snmp_community" placeholder="public">
-          </div>
-          <div class="form-group">
-            <label>SNMP Port</label>
-            <input type="number" v-model.number="config.snmp_port" min="1" max="65535">
-          </div>
-          <div class="form-group">
-            <label>Shelf</label>
-            <input type="number" v-model.number="config.shelf" min="0">
-          </div>
-          <div class="form-group">
-            <label>Slot</label>
-            <input type="number" v-model.number="config.slot" min="0">
-          </div>
-          <div class="form-group">
-            <label>PON Ports (comma-separated)</label>
-            <input type="text" v-model="ponPortsStr" placeholder="0,1,2">
-          </div>
-          <div class="form-group">
-            <label>ONTs per Port</label>
-            <input type="number" v-model.number="config.onts_per_port" min="1" max="128">
-          </div>
-          <div class="form-group">
-            <label>Serial Prefix</label>
-            <input type="text" v-model="config.serial_prefix" maxlength="8" placeholder="TEST">
-          </div>
-          <div class="form-group">
-            <label>Line Profile</label>
-            <input type="text" v-model="config.line_profile">
-          </div>
-          <div class="form-group">
-            <label>Service Profile</label>
-            <input type="text" v-model="config.service_profile">
-          </div>
-          <div class="form-group">
-            <label>Management VLAN</label>
-            <input type="number" v-model.number="config.mgmt_vlan" min="1" max="4094">
-          </div>
-          <div class="form-group">
-            <label>HSI VLAN</label>
-            <input type="number" v-model.number="config.hsi_vlan" min="1" max="4094">
-          </div>
-          <div class="form-group">
-            <label>Traffic Profile Index</label>
-            <input type="number" v-model.number="config.traffic_profile_index" min="0">
-          </div>
-          <div class="form-group">
-            <label>IPTV US Traffic Index</label>
-            <input type="number" v-model.number="config.iptv_us_traffic_index" min="0">
-          </div>
-          <div class="form-group">
-            <label>IPTV DS Traffic Index</label>
-            <input type="number" v-model.number="config.iptv_ds_traffic_index" min="0">
-          </div>
-          <div class="form-group">
-            <label>SNMP Timeout (s)</label>
-            <input type="number" v-model.number="config.snmp_timeout" min="1" max="120" step="0.5">
-          </div>
-          <div class="form-group">
-            <label>SNMP Retries</label>
-            <input type="number" v-model.number="config.snmp_retries" min="0" max="10">
-          </div>
-          <div class="form-group">
-            <label>Concurrency Level</label>
-            <input type="number" v-model.number="config.concurrency_level" min="1" max="64">
-          </div>
-          <div class="form-group checkbox-group">
-            <input type="checkbox" id="cpu_mon" v-model="config.cpu_monitor_enabled">
-            <label for="cpu_mon">CPU Monitoring</label>
+        </nav>
+        <div class="sidebar-footer" style="display:flex;flex-direction:column;gap:0.5rem;">
+          <button class="dark-toggle" @click="toggleDarkMode">
+            <span>{{ darkMode ? '☀️' : '🌙' }}</span>
+            <span>{{ darkMode ? 'Modo Claro' : 'Modo Oscuro' }}</span>
+          </button>
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <span style="font-size:0.7rem;color:#64748b;">Bute inc.</span>
+            <button class="btn btn-sm btn-danger" @click="doLogout" style="padding:0.2rem 0.5rem;font-size:0.7rem;">Salir</button>
           </div>
         </div>
-        <!-- Sub-options for two-step migration -->
-        <div v-if="config.mode === 'migration_two_step'" style="margin-top: 1rem; padding: 0.75rem; background: var(--bg); border-radius: var(--radius);">
-          <label style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase;">Select Step</label>
-          <div style="display: flex; gap: 0.5rem; margin-top: 0.5rem;">
-            <button class="btn" :class="migrationStep === 1 ? 'btn-primary' : 'btn-success'" @click="migrationStep = 1" style="flex:1;">
-              Step 1: Provisioning
-            </button>
-            <button class="btn" :class="migrationStep === 2 ? 'btn-primary' : 'btn-success'" @click="migrationStep = 2" style="flex:1;">
-              Step 2: Migration
-            </button>
+      </aside>
+
+      <!-- MAIN CONTENT -->
+      <main class="main-content">
+
+        <!-- ═══════════════════════════════════════════ -->
+        <!-- SECTION: Configuración -->
+        <!-- ═══════════════════════════════════════════ -->
+        <div v-if="currentRoute === 'config'">
+          <div class="page-header">
+            <h2>⚙️ Configuración de Prueba</h2>
+            <p>Configura y ejecuta pruebas de aprovisionamiento SNMP</p>
+          </div>
+
+          <!-- Test Config Form -->
+          <div class="card">
+            <div class="collapsible-header" @click="sections.configForm = !sections.configForm">
+              <h3>⚙️ Parámetros de Prueba</h3>
+              <span class="collapse-icon" :class="{ open: sections.configForm }">▼</span>
+            </div>
+            <div class="collapsible-body" :style="{ maxHeight: sections.configForm ? '2000px' : '0px' }">
+              <div class="form-grid">
+                <div class="form-group full">
+                  <label>Seleccionar OLT guardada</label>
+                  <select @change="onSelectOltConfig($event.target.value)">
+                    <option value="">— Ingreso manual —</option>
+                    <option v-for="olt in oltList" :key="olt.id" :value="olt.id">{{ olt.name }} ({{ olt.ip_address }})</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>OLT Model</label>
+                  <select v-model="config.olt_model">
+                    <option value="huawei">Huawei MA5800</option>
+                    <option value="zte">ZTE C600</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>Execution Mode</label>
+                  <select v-model="config.mode">
+                    <option value="provision">Simple Provisioning</option>
+                    <option value="migration">Full Migration</option>
+                    <option value="migration_two_step">Two-Step Migration</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>OLT IP Address</label>
+                  <input type="text" v-model="config.olt_host" placeholder="10.0.0.1">
+                </div>
+                <div class="form-group">
+                  <label>SNMP Community</label>
+                  <input type="text" v-model="config.snmp_community" placeholder="public">
+                </div>
+                <div class="form-group">
+                  <label>SNMP Port</label>
+                  <input type="number" v-model.number="config.snmp_port" min="1" max="65535">
+                </div>
+                <div class="form-group">
+                  <label>Shelf</label>
+                  <input type="number" v-model.number="config.shelf" min="0">
+                </div>
+                <div class="form-group">
+                  <label>Slot</label>
+                  <input type="number" v-model.number="config.slot" min="0">
+                </div>
+                <div class="form-group">
+                  <label>PON Ports (comma-separated)</label>
+                  <input type="text" v-model="ponPortsStr" placeholder="0,1,2">
+                </div>
+                <div class="form-group">
+                  <label>ONTs per Port</label>
+                  <input type="number" v-model.number="config.onts_per_port" min="1" max="128">
+                </div>
+                <div class="form-group">
+                  <label>Serial Prefix</label>
+                  <input type="text" v-model="config.serial_prefix" maxlength="8" placeholder="TEST">
+                </div>
+                <div class="form-group">
+                  <label>Line Profile</label>
+                  <input type="text" v-model="config.line_profile">
+                </div>
+                <div class="form-group">
+                  <label>Service Profile</label>
+                  <input type="text" v-model="config.service_profile">
+                </div>
+                <div class="form-group">
+                  <label>Management VLAN</label>
+                  <input type="number" v-model.number="config.mgmt_vlan" min="1" max="4094">
+                </div>
+                <div class="form-group">
+                  <label>HSI VLAN</label>
+                  <input type="number" v-model.number="config.hsi_vlan" min="1" max="4094">
+                </div>
+                <div class="form-group">
+                  <label>Traffic Profile Index</label>
+                  <input type="number" v-model.number="config.traffic_profile_index" min="0">
+                </div>
+                <div class="form-group">
+                  <label>IPTV US Traffic Index</label>
+                  <input type="number" v-model.number="config.iptv_us_traffic_index" min="0">
+                </div>
+                <div class="form-group">
+                  <label>IPTV DS Traffic Index</label>
+                  <input type="number" v-model.number="config.iptv_ds_traffic_index" min="0">
+                </div>
+                <div class="form-group">
+                  <label>SNMP Timeout (s)</label>
+                  <input type="number" v-model.number="config.snmp_timeout" min="1" max="120" step="0.5">
+                </div>
+                <div class="form-group">
+                  <label>SNMP Retries</label>
+                  <input type="number" v-model.number="config.snmp_retries" min="0" max="10">
+                </div>
+                <div class="form-group">
+                  <label>Concurrency Level</label>
+                  <input type="number" v-model.number="config.concurrency_level" min="1" max="64">
+                </div>
+                <div class="form-group checkbox-group">
+                  <input type="checkbox" id="cpu_mon" v-model="config.cpu_monitor_enabled">
+                  <label for="cpu_mon">CPU Monitoring</label>
+                </div>
+              </div>
+
+              <!-- Sub-options for two-step migration -->
+              <div v-if="config.mode === 'migration_two_step'" style="margin-top: 1rem; padding: 0.75rem; background: var(--bg); border-radius: var(--radius);">
+                <label style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase;">Select Step</label>
+                <div style="display: flex; gap: 0.5rem; margin-top: 0.5rem;">
+                  <button class="btn" :class="migrationStep === 1 ? 'btn-primary' : 'btn-success'" @click="migrationStep = 1" style="flex:1;">
+                    Step 1: Provisioning
+                  </button>
+                  <button class="btn" :class="migrationStep === 2 ? 'btn-primary' : 'btn-success'" @click="migrationStep = 2" style="flex:1;">
+                    Step 2: Migration
+                  </button>
+                </div>
+              </div>
+
+              <!-- Step 2: CSV upload form -->
+              <div v-if="config.mode === 'migration_two_step' && migrationStep === 2" style="margin-top: 0.75rem; padding: 0.75rem; background: var(--bg); border-radius: var(--radius);">
+                <div class="form-group">
+                  <label>CSV File (from Step 1)</label>
+                  <input type="file" accept=".csv" @change="step2CsvFile = $event.target.files[0]" style="font-size: 0.9rem;">
+                </div>
+                <div class="btn-group">
+                  <button class="btn btn-primary" @click="startStep2" :disabled="step2Loading || !step2CsvFile">
+                    {{ step2Loading ? '⏳ Running Step 2...' : '🔄 Start Migration (Step 2)' }}
+                  </button>
+                </div>
+                <div class="error-msg" v-if="step2Error">{{ step2Error }}</div>
+
+                <!-- Step 2 results -->
+                <div v-if="step2Result" style="margin-top: 1rem;">
+                  <h3 style="font-size: 0.95rem; color: var(--primary); margin-bottom: 0.5rem;">Migration Report — Step 2</h3>
+                  <div class="stats-grid">
+                    <div class="stat-card">
+                      <div class="stat-label">Migration Window</div>
+                      <div class="stat-value highlight">{{ formatTime(step2Result.migration_window_time_s) }}</div>
+                    </div>
+                    <div class="stat-card">
+                      <div class="stat-label">Total ONTs</div>
+                      <div class="stat-value">{{ step2Result.total_onts }}</div>
+                    </div>
+                  </div>
+                  <div class="stats-grid">
+                    <div class="stat-card">
+                      <div class="stat-label">Deprovisioning</div>
+                      <div class="stat-value">{{ formatTime(step2Result.deprovision.wall_clock_time_s) }}</div>
+                    </div>
+                    <div class="stat-card">
+                      <div class="stat-label">Deprov. Success</div>
+                      <div class="stat-value" style="color:var(--success)">{{ step2Result.deprovision.success_count }}</div>
+                    </div>
+                    <div class="stat-card">
+                      <div class="stat-label">Deprov. Errors</div>
+                      <div class="stat-value" :style="{ color: step2Result.deprovision.error_count > 0 ? 'var(--danger)' : 'var(--success)' }">{{ step2Result.deprovision.error_count }}</div>
+                    </div>
+                  </div>
+                  <div class="stats-grid">
+                    <div class="stat-card">
+                      <div class="stat-label">Reprovisioning</div>
+                      <div class="stat-value">{{ formatTime(step2Result.reprovision.wall_clock_time_s) }}</div>
+                    </div>
+                    <div class="stat-card">
+                      <div class="stat-label">Reprov. Success</div>
+                      <div class="stat-value" style="color:var(--success)">{{ step2Result.reprovision.success_count }}</div>
+                    </div>
+                    <div class="stat-card">
+                      <div class="stat-label">Reprov. Errors</div>
+                      <div class="stat-value" :style="{ color: step2Result.reprovision.error_count > 0 ? 'var(--danger)' : 'var(--success)' }">{{ step2Result.reprovision.error_count }}</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="btn-group" v-if="config.mode !== 'migration_two_step' || migrationStep === 1">
+                <button class="btn btn-primary" @click="startTest" :disabled="running">
+                  {{ config.mode === 'migration' ? '🔄 Start Migration' : config.mode === 'migration_two_step' ? '▶️ Start Step 1 (Provisioning)' : '▶️ Start Test' }}
+                </button>
+              </div>
+              <div class="error-msg" v-if="errorMsg">{{ errorMsg }}</div>
+            </div>
+          </div>
+
+          <!-- Progress Panel (shown during test execution) -->
+          <div class="card" v-if="running || progressPercent > 0">
+            <h3>📊 Real-Time Progress</h3>
+            <div v-if="currentPhase" style="margin-bottom:0.5rem;">
+              <span class="phase-badge" :class="'phase-' + currentPhaseNumber">
+                Phase {{ currentPhaseNumber }}: {{ currentPhaseLabel }}
+              </span>
+            </div>
+            <div class="progress-bar-container">
+              <div class="progress-bar-fill" :style="{ width: progressPercent + '%' }"></div>
+              <div class="progress-bar-text">{{ progressPercent.toFixed(1) }}%</div>
+            </div>
+            <div class="progress-info">
+              <div class="progress-stat">
+                <div class="label">Status</div>
+                <div class="value">{{ statusLabel }}</div>
+              </div>
+              <div class="progress-stat">
+                <div class="label">Completed ONTs</div>
+                <div class="value">{{ completedOnts }}</div>
+              </div>
+              <div class="progress-stat">
+                <div class="label">Errors</div>
+                <div class="value" :style="{ color: errorCount > 0 ? 'var(--danger)' : 'inherit' }">{{ errorCount }}</div>
+              </div>
+              <div class="progress-stat" v-if="currentPort !== null">
+                <div class="label">PON Port</div>
+                <div class="value">{{ currentPort }}</div>
+              </div>
+            </div>
+            <div class="event-log" ref="eventLog">
+              <div v-for="(ev, i) in eventLog" :key="i" :class="ev.cls">{{ ev.text }}</div>
+            </div>
+
+            <!-- SNMP Operation Log Panel -->
+            <div v-if="snmpLog.length > 0" style="margin-top: 0.75rem;">
+              <h4 style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.25rem;">📡 SNMP Operations Log</h4>
+              <div class="snmp-log-toolbar">
+                <button class="btn btn-sm" :class="snmpLogPaused ? 'btn-success' : 'btn-warning'" @click="toggleSnmpLogPause">
+                  {{ snmpLogPaused ? '▶ Reanudar' : '⏸ Pausar' }}
+                </button>
+                <button class="btn btn-sm btn-primary" @click="copySnmpLog">📋 Copiar Log</button>
+                <span class="snmp-count">{{ snmpLog.length }} / 2000</span>
+              </div>
+              <div class="snmp-log" ref="snmpLogEl">
+                <div v-for="(entry, i) in snmpLog" :key="i" :class="entry.cls">{{ entry.text }}</div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- ═══════════════════════════════════════════ -->
+        <!-- SECTION: Consulta ONT -->
+        <!-- ═══════════════════════════════════════════ -->
+        <div v-if="currentRoute === 'query'">
+          <div class="page-header">
+            <h2>🔍 Consulta ONT</h2>
+            <p>Buscar información de ONTs aprovisionadas en la OLT</p>
+          </div>
+
+          <div class="card">
+            <div class="collapsible-header" @click="sections.queryForm = !sections.queryForm">
+              <h3>🔍 Parámetros de Consulta</h3>
+              <span class="collapse-icon" :class="{ open: sections.queryForm }">▼</span>
+            </div>
+            <div class="collapsible-body" :style="{ maxHeight: sections.queryForm ? '1200px' : '0px' }">
+              <div class="form-grid">
+                <div class="form-group full">
+                  <label>Seleccionar OLT guardada</label>
+                  <select @change="onSelectOltQuery($event.target.value)">
+                    <option value="">— Ingreso manual —</option>
+                    <option v-for="olt in oltList" :key="olt.id" :value="olt.id">{{ olt.name }} ({{ olt.ip_address }})</option>
+                  </select>
+                </div>
+                <div class="form-group full">
+                  <label>Serial Number</label>
+                  <input type="text" v-model="ontQuery.serial_number" placeholder="HWTC12345678" required>
+                </div>
+                <div class="form-group">
+                  <label>OLT IP Address</label>
+                  <input type="text" v-model="ontQuery.olt_host" placeholder="10.0.0.1">
+                </div>
+                <div class="form-group">
+                  <label>SNMP Community</label>
+                  <input type="text" v-model="ontQuery.snmp_community" placeholder="public">
+                </div>
+                <div class="form-group">
+                  <label>SNMP Port</label>
+                  <input type="number" v-model.number="ontQuery.snmp_port" min="1" max="65535">
+                </div>
+                <div class="form-group">
+                  <label>OLT Model</label>
+                  <select v-model="ontQuery.olt_model">
+                    <option value="huawei">Huawei MA5800</option>
+                    <option value="zte">ZTE C600</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>Shelf</label>
+                  <input type="number" v-model.number="ontQuery.shelf" min="0">
+                </div>
+                <div class="form-group">
+                  <label>Slot</label>
+                  <input type="number" v-model.number="ontQuery.slot" min="0">
+                </div>
+                <div class="form-group">
+                  <label>PON Port</label>
+                  <input type="number" v-model.number="ontQuery.pon_port" min="0">
+                </div>
+              </div>
+              <div class="btn-group">
+                <button class="btn btn-primary" @click="queryOnt" :disabled="ontQueryLoading || !ontQuery.serial_number.trim()">
+                  {{ ontQueryLoading ? '⏳ Querying...' : '🔍 Query' }}
+                </button>
+              </div>
+              <div class="error-msg" v-if="ontQueryError">{{ ontQueryError }}</div>
+            </div>
+          </div>
+
+          <!-- ONT Query Results -->
+          <div class="card" v-if="ontQueryResult">
+            <h3>📋 Resultado de Consulta</h3>
+            <div class="success-msg" v-if="ontQueryResult.found">
+              ONT found: {{ ontQueryResult.serial_number }}
+            </div>
+
+            <h4 style="font-size: 0.9rem; margin-top: 0.75rem; color: var(--primary);">ONT Information</h4>
+            <div class="ont-info-grid">
+              <div class="ont-info-item" v-for="(val, key) in ontQueryResult.ont_info" :key="key">
+                <div class="label">{{ key }}</div>
+                <div class="value">{{ val }}</div>
+              </div>
+            </div>
+
+            <div v-if="ontQueryResult.service_ports && ontQueryResult.service_ports.length > 0" style="margin-top: 0.75rem;">
+              <h4 style="font-size: 0.9rem; color: var(--primary);">Service Ports</h4>
+              <table class="ont-result-table">
+                <thead>
+                  <tr>
+                    <th v-for="key in Object.keys(ontQueryResult.service_ports[0])" :key="key">{{ key }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(sp, idx) in ontQueryResult.service_ports" :key="idx">
+                    <td v-for="key in Object.keys(ontQueryResult.service_ports[0])" :key="key">{{ sp[key] }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
 
-        <!-- Step 2: CSV upload form -->
-        <div v-if="config.mode === 'migration_two_step' && migrationStep === 2" style="margin-top: 0.75rem; padding: 0.75rem; background: var(--bg); border-radius: var(--radius);">
-          <div class="form-group">
-            <label>CSV File (from Step 1)</label>
-            <input type="file" accept=".csv" @change="step2CsvFile = $event.target.files[0]" style="font-size: 0.9rem;">
+        <!-- ═══════════════════════════════════════════ -->
+        <!-- SECTION: Migración -->
+        <!-- ═══════════════════════════════════════════ -->
+        <div v-if="currentRoute === 'migration'">
+          <div class="page-header">
+            <h2>🔄 Migración</h2>
+            <p>Ejecutar migraciones de ONTs entre OLTs</p>
           </div>
-          <div class="btn-group">
-            <button class="btn btn-primary" @click="startStep2" :disabled="step2Loading || !step2CsvFile">
-              {{ step2Loading ? '⏳ Running Step 2...' : '🔄 Start Migration (Step 2)' }}
-            </button>
+          <div class="card">
+            <h3>🖥️ Seleccionar OLT</h3>
+            <div class="form-grid">
+              <div class="form-group full">
+                <label>Seleccionar OLT guardada</label>
+                <select @change="onSelectOltConfig($event.target.value)">
+                  <option value="">— Ingreso manual —</option>
+                  <option v-for="olt in oltList" :key="olt.id" :value="olt.id">{{ olt.name }} ({{ olt.ip_address }})</option>
+                </select>
+              </div>
+            </div>
+            <p style="font-size:0.85rem;color:var(--text-muted);margin-top:0.75rem;">Al seleccionar una OLT, los campos de Configuración se auto-rellenarán. Luego ve a Configuración para iniciar la migración.</p>
+            <div class="btn-group">
+              <button class="btn btn-primary" @click="navigate('config')">Ir a Configuración</button>
+            </div>
           </div>
-          <div class="error-msg" v-if="step2Error">{{ step2Error }}</div>
+        </div>
 
-          <!-- Step 2 results -->
-          <div v-if="step2Result" style="margin-top: 1rem;">
-            <h3 style="font-size: 0.95rem; color: var(--primary); margin-bottom: 0.5rem;">Migration Report — Step 2</h3>
+        <!-- ═══════════════════════════════════════════ -->
+        <!-- SECTION: Resultados -->
+        <!-- ═══════════════════════════════════════════ -->
+        <div v-if="currentRoute === 'results'">
+          <div class="page-header">
+            <h2>📋 Resultados</h2>
+            <p>Resultados de la última ejecución de prueba</p>
+          </div>
+
+          <div class="card" v-if="results">
+            <div class="collapsible-header" @click="sections.resultsStats = !sections.resultsStats">
+              <h3>📊 Estadísticas</h3>
+              <span class="collapse-icon" :class="{ open: sections.resultsStats }">▼</span>
+            </div>
+            <div class="collapsible-body" :style="{ maxHeight: sections.resultsStats ? '800px' : '0px' }">
+              <div class="stats-grid">
+                <div class="stat-card" v-if="results.mode === 'migration'">
+                  <div class="stat-label">Migration Window</div>
+                  <div class="stat-value highlight">{{ formatTime(results.migration_window_time_s) }}</div>
+                </div>
+                <div class="stat-card">
+                  <div class="stat-label">Total Time</div>
+                  <div class="stat-value">{{ formatTime(results.mode === 'migration' ? results.total_time_s : results.wall_clock_time_s) }}</div>
+                </div>
+                <div class="stat-card">
+                  <div class="stat-label">Total ONTs</div>
+                  <div class="stat-value">{{ results.total_onts }}</div>
+                </div>
+                <div class="stat-card">
+                  <div class="stat-label">Concurrency</div>
+                  <div class="stat-value">{{ results.concurrency_level }}</div>
+                </div>
+                <div class="stat-card" v-if="results.mode === 'provision'">
+                  <div class="stat-label">Successful</div>
+                  <div class="stat-value" style="color:var(--success)">{{ results.success_count }}</div>
+                </div>
+                <div class="stat-card" v-if="results.mode === 'provision'">
+                  <div class="stat-label">Errors</div>
+                  <div class="stat-value" :style="{ color: results.error_count > 0 ? 'var(--danger)' : 'var(--success)' }">{{ results.error_count }}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" v-if="results">
+            <div class="collapsible-header" @click="sections.resultsReport = !sections.resultsReport">
+              <h3>📝 Reporte</h3>
+              <span class="collapse-icon" :class="{ open: sections.resultsReport }">▼</span>
+            </div>
+            <div class="collapsible-body" :style="{ maxHeight: sections.resultsReport ? '600px' : '0px' }">
+              <div class="tabs">
+                <div class="tab" :class="{ active: resultsTab === 'report' }" @click="resultsTab = 'report'">Report</div>
+                <div class="tab" :class="{ active: resultsTab === 'raw' }" @click="resultsTab = 'raw'">JSON</div>
+              </div>
+              <div v-if="resultsTab === 'report'" class="report-text">{{ results.console_report }}</div>
+              <div v-if="resultsTab === 'raw'" class="report-text">{{ JSON.stringify(results, null, 2) }}</div>
+            </div>
+
+            <div class="btn-group">
+              <button class="btn btn-success" @click="exportCsv">📥 Export CSV</button>
+              <button class="btn btn-primary" style="background:#d97706;" @click="exportPDF">📄 Exportar PDF</button>
+              <button class="btn btn-primary" @click="navigate('config')">🔄 New Test</button>
+            </div>
+          </div>
+
+          <div class="card" v-if="!results">
+            <div class="placeholder-section">
+              <div class="placeholder-icon">📋</div>
+              <h3>Sin resultados</h3>
+              <p>Ejecuta una prueba desde la sección de Configuración para ver los resultados aquí.</p>
+              <div class="btn-group" style="justify-content:center;">
+                <button class="btn btn-primary" @click="navigate('config')">Ir a Configuración</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" v-if="resultError">
+            <div class="error-msg">{{ resultError }}</div>
+          </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════ -->
+        <!-- SECTION: Gestión OLTs -->
+        <!-- ═══════════════════════════════════════════ -->
+        <div v-if="currentRoute === 'olts'">
+          <div class="page-header">
+            <h2>🖥️ Gestión de OLTs</h2>
+            <p>Administrar dispositivos OLT guardados</p>
+          </div>
+
+          <!-- OLT Form (Create / Edit) -->
+          <div class="card">
+            <div class="collapsible-header" @click="sections.oltForm = !sections.oltForm">
+              <h3>{{ oltEditId ? '✏️ Editar OLT' : '➕ Nueva OLT' }}</h3>
+              <span class="collapse-icon" :class="{ open: sections.oltForm }">▼</span>
+            </div>
+            <div class="collapsible-body" :style="{ maxHeight: sections.oltForm ? '2000px' : '0px' }">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label>Nombre descriptivo</label>
+                  <input type="text" v-model="oltForm.name" placeholder="OLT-Central-01">
+                </div>
+                <div class="form-group">
+                  <label>Dirección IP</label>
+                  <input type="text" v-model="oltForm.ip_address" placeholder="10.0.0.1">
+                </div>
+                <div class="form-group">
+                  <label>Modelo</label>
+                  <select v-model="oltForm.model">
+                    <option value="huawei">Huawei MA5800</option>
+                    <option value="zte">ZTE C600</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>Comunidad SNMP</label>
+                  <input type="text" v-model="oltForm.snmp_community" placeholder="public">
+                </div>
+                <div class="form-group">
+                  <label>Puerto SNMP</label>
+                  <input type="number" v-model.number="oltForm.snmp_port" min="1" max="65535">
+                </div>
+                <div class="form-group">
+                  <label>Shelf</label>
+                  <input type="number" v-model.number="oltForm.shelf" min="0">
+                </div>
+                <div class="form-group">
+                  <label>Slot</label>
+                  <input type="number" v-model.number="oltForm.slot" min="0">
+                </div>
+                <div class="form-group">
+                  <label>Protocolo CLI</label>
+                  <select v-model="oltForm.cli_protocol">
+                    <option :value="null">— Ninguno —</option>
+                    <option value="telnet">Telnet</option>
+                    <option value="ssh">SSH</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>Puerto CLI</label>
+                  <input type="number" v-model.number="oltForm.cli_port" min="1" max="65535" :placeholder="oltForm.cli_protocol === 'ssh' ? '22' : '23'">
+                </div>
+                <div class="form-group">
+                  <label>Usuario CLI</label>
+                  <input type="text" v-model="oltForm.cli_username" placeholder="admin">
+                </div>
+                <div class="form-group">
+                  <label>Contraseña CLI</label>
+                  <input type="password" v-model="oltForm.cli_password" placeholder="••••••••">
+                </div>
+              </div>
+              <div class="btn-group">
+                <button class="btn btn-primary" @click="saveOlt" :disabled="oltSaving">
+                  {{ oltSaving ? '⏳ Guardando...' : (oltEditId ? '💾 Actualizar OLT' : '➕ Crear OLT') }}
+                </button>
+                <button v-if="oltEditId" class="btn btn-warning btn-sm" @click="resetOltForm">Cancelar edición</button>
+              </div>
+              <div class="error-msg" v-if="oltFormError">{{ oltFormError }}</div>
+              <div class="success-msg" v-if="oltFormSuccess">{{ oltFormSuccess }}</div>
+            </div>
+          </div>
+
+          <!-- OLT Table -->
+          <div class="card">
+            <h3>📋 OLTs Guardadas ({{ oltList.length }})</h3>
+            <div v-if="oltList.length === 0" class="placeholder-section" style="padding:1.5rem;">
+              <p>No hay OLTs guardadas. Usa el formulario de arriba para crear una.</p>
+            </div>
+            <div v-else style="overflow-x:auto;">
+              <table class="ont-result-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Nombre</th>
+                    <th>IP</th>
+                    <th>Modelo</th>
+                    <th>SNMP</th>
+                    <th>Shelf/Slot</th>
+                    <th>CLI</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="olt in oltList" :key="olt.id">
+                    <td>{{ olt.id }}</td>
+                    <td style="font-weight:600;">{{ olt.name }}</td>
+                    <td>{{ olt.ip_address }}</td>
+                    <td>{{ olt.model === 'huawei' ? 'Huawei' : 'ZTE' }}</td>
+                    <td>{{ olt.snmp_community }}:{{ olt.snmp_port }}</td>
+                    <td>{{ olt.shelf }}/{{ olt.slot }}</td>
+                    <td>{{ olt.cli_protocol ? olt.cli_protocol.toUpperCase() + ':' + (olt.cli_port || (olt.cli_protocol === 'ssh' ? 22 : 23)) : '—' }}</td>
+                    <td>
+                      <div style="display:flex;gap:0.3rem;">
+                        <button class="btn btn-primary btn-sm" @click="editOlt(olt)">✏️</button>
+                        <button class="btn btn-danger btn-sm" @click="confirmDeleteOlt(olt)">🗑️</button>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Delete Confirmation Modal -->
+          <div v-if="oltDeleteTarget" style="position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:200;display:flex;align-items:center;justify-content:center;" @click.self="oltDeleteTarget = null">
+            <div class="card" style="max-width:400px;margin:0;">
+              <h3>⚠️ Confirmar eliminación</h3>
+              <p style="margin-bottom:1rem;">¿Estás seguro de que deseas eliminar la OLT <strong>{{ oltDeleteTarget.name }}</strong> ({{ oltDeleteTarget.ip_address }})?</p>
+              <div class="btn-group" style="justify-content:flex-end;">
+                <button class="btn btn-sm" style="background:var(--border);color:var(--text);" @click="oltDeleteTarget = null">Cancelar</button>
+                <button class="btn btn-danger btn-sm" @click="deleteOlt(oltDeleteTarget.id)" :disabled="oltDeleting">
+                  {{ oltDeleting ? '⏳ Eliminando...' : '🗑️ Eliminar' }}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════ -->
+        <!-- SECTION: Verificación CLI -->
+        <!-- ═══════════════════════════════════════════ -->
+        <div v-if="currentRoute === 'cli'">
+          <div class="page-header">
+            <h2>✅ Verificación CLI</h2>
+            <p>Ejecutar comandos CLI en OLTs vía Telnet/SSH</p>
+          </div>
+          <div class="card">
+            <h3>🖥️ Conexión y Comando</h3>
+            <div class="form-grid">
+              <div class="form-group full">
+                <label>Seleccionar OLT guardada</label>
+                <select @change="onSelectOltCli($event.target.value)">
+                  <option value="">— Ingreso manual —</option>
+                  <option v-for="olt in oltList" :key="olt.id" :value="olt.id">{{ olt.name }} ({{ olt.ip_address }})</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Protocolo</label>
+                <select v-model="cliForm.protocol" @change="cliForm.port = cliForm.protocol === 'ssh' ? 22 : 23">
+                  <option value="telnet">Telnet</option>
+                  <option value="ssh">SSH</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>IP OLT</label>
+                <input type="text" v-model="cliForm.host" placeholder="10.0.0.1">
+              </div>
+              <div class="form-group">
+                <label>Puerto</label>
+                <input type="number" v-model.number="cliForm.port" min="1" max="65535">
+              </div>
+              <div class="form-group">
+                <label>Modelo</label>
+                <select v-model="cliForm.olt_model" @change="cliForm.command = ''">
+                  <option value="huawei">Huawei MA5800</option>
+                  <option value="zte">ZTE C600</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Usuario</label>
+                <input type="text" v-model="cliForm.username" placeholder="admin">
+              </div>
+              <div class="form-group">
+                <label>Contraseña</label>
+                <input type="password" v-model="cliForm.password" placeholder="••••••••">
+              </div>
+              <div class="form-group full">
+                <label>Comando</label>
+                <div style="display:flex;gap:0.5rem;">
+                  <select v-model="cliForm.command" style="flex:1;">
+                    <option value="">— Seleccionar comando —</option>
+                    <option v-for="cmd in cliCommands" :key="cmd" :value="cmd">{{ cmd }}</option>
+                  </select>
+                  <input type="text" v-model="cliForm.command" placeholder="o escribir comando manualmente" style="flex:1;">
+                </div>
+              </div>
+            </div>
+            <div class="btn-group">
+              <button class="btn btn-primary" @click="executeCli" :disabled="cliLoading || !cliForm.host || !cliForm.command || !cliForm.username">
+                {{ cliLoading ? '⏳ Ejecutando...' : '▶️ Ejecutar Comando' }}
+              </button>
+            </div>
+            <div class="error-msg" v-if="cliError">{{ cliError }}</div>
+          </div>
+
+          <!-- CLI Output Panel -->
+          <div class="card" v-if="cliResult">
+            <h3>{{ cliResult.success ? '✅' : '❌' }} Resultado CLI</h3>
+            <div class="stats-grid" style="margin-bottom:0.75rem;">
+              <div class="stat-card">
+                <div class="stat-label">Estado</div>
+                <div class="stat-value" :style="{ color: cliResult.success ? 'var(--success)' : 'var(--danger)', fontSize: '1rem' }">
+                  {{ cliResult.success ? 'Éxito' : 'Error' }}
+                </div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">Tiempo</div>
+                <div class="stat-value" style="font-size:1rem;">{{ cliResult.execution_time_ms.toFixed(1) }} ms</div>
+              </div>
+            </div>
+            <div v-if="cliResult.error_message" class="error-msg" style="margin-bottom:0.75rem;">{{ cliResult.error_message }}</div>
+            <div v-if="cliResult.output" class="report-text">{{ cliResult.output }}</div>
+          </div>
+
+          <!-- Interactive Terminal -->
+          <div class="card">
+            <h3>🖥️ Terminal Interactiva</h3>
+            <p style="font-size:0.8rem;color:var(--text-muted);margin-bottom:0.75rem;">
+              Consola SSH en tiempo real. Conectá a la OLT y ejecutá comandos como si estuvieras en una terminal.
+            </p>
+            <div v-if="!termConnected" class="btn-group">
+              <button class="btn btn-primary" @click="termConnect" :disabled="termConnecting || !cliForm.host || !cliForm.username">
+                {{ termConnecting ? '⏳ Conectando...' : '🔌 Conectar Terminal' }}
+              </button>
+            </div>
+            <div v-else class="btn-group" style="margin-bottom:0.5rem;">
+              <button class="btn btn-danger btn-sm" @click="termDisconnect">🔌 Desconectar</button>
+              <button class="btn btn-sm" @click="termClear">🗑️ Limpiar</button>
+            </div>
+            <div v-if="termConnected || termOutput" ref="terminalRef"
+                 style="background:#0f172a;color:#e2e8f0;font-family:'Courier New',monospace;font-size:0.78rem;padding:0.75rem;border-radius:6px;min-height:300px;max-height:500px;overflow-y:auto;white-space:pre-wrap;word-break:break-all;cursor:text;"
+                 @click="$refs.termInput && $refs.termInput.focus()">{{ termOutput }}<span v-if="termConnected" style="animation:blink 1s infinite;">▌</span></div>
+            <div v-if="termConnected" style="margin-top:0.5rem;display:flex;gap:0.5rem;">
+              <input ref="termInput" type="text" v-model="termInputText"
+                     @keydown.enter="termSend"
+                     placeholder="Escribí un comando y presioná Enter..."
+                     style="flex:1;font-family:'Courier New',monospace;font-size:0.85rem;">
+              <button class="btn btn-primary btn-sm" @click="termSend">Enviar</button>
+            </div>
+            <div v-if="termError" class="error-msg" style="margin-top:0.5rem;">{{ termError }}</div>
+          </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════ -->
+        <!-- SECTION: Dashboard -->
+        <!-- ═══════════════════════════════════════════ -->
+        <div v-if="currentRoute === 'dashboard'">
+          <div class="page-header">
+            <h2>📊 Dashboard Histórico</h2>
+            <p>Visualización de resultados históricos con gráficos</p>
+          </div>
+
+          <!-- Filtros -->
+          <div class="card">
+            <div class="collapsible-header" @click="sections.dashFilters = !sections.dashFilters">
+              <h3>🔍 Filtros</h3>
+              <span class="collapse-icon" :class="{ open: sections.dashFilters }">▼</span>
+            </div>
+            <div class="collapsible-body" :style="{ maxHeight: sections.dashFilters ? '400px' : '0px' }">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label>Modelo OLT</label>
+                  <select v-model="dashFilter.olt_model">
+                    <option value="">Todos</option>
+                    <option value="huawei">Huawei MA5800</option>
+                    <option value="zte">ZTE C600</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>Modo</label>
+                  <select v-model="dashFilter.mode">
+                    <option value="">Todos</option>
+                    <option value="provision">Provisioning</option>
+                    <option value="migration">Migration</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>Fecha desde</label>
+                  <input type="date" v-model="dashFilter.date_from">
+                </div>
+                <div class="form-group">
+                  <label>Fecha hasta</label>
+                  <input type="date" v-model="dashFilter.date_to">
+                </div>
+              </div>
+              <div class="btn-group">
+                <button class="btn btn-primary" @click="fetchDashboard" :disabled="dashLoading">
+                  {{ dashLoading ? '⏳ Cargando...' : '🔍 Aplicar Filtros' }}
+                </button>
+                <button class="btn btn-sm" style="background:var(--border);color:var(--text);" @click="clearDashFilters">Limpiar</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Gráficos -->
+          <div class="card" v-if="dashChartData">
+            <h3>📈 Tiempo Promedio por ONT (últimas 50 ejecuciones)</h3>
+            <div style="position:relative;height:300px;">
+              <canvas ref="lineChartCanvas"></canvas>
+            </div>
+          </div>
+
+          <div class="card" v-if="dashChartData">
+            <h3>📊 Éxitos / Errores por Ejecución</h3>
+            <div style="position:relative;height:300px;">
+              <canvas ref="barChartCanvas"></canvas>
+            </div>
+          </div>
+
+          <!-- Tabla de historial -->
+          <div class="card">
+            <h3>📋 Historial de Ejecuciones ({{ dashHistory.length }})</h3>
+            <div v-if="dashHistory.length === 0" style="text-align:center;color:var(--text-muted);padding:1.5rem;">
+              No hay ejecuciones registradas.
+            </div>
+            <div v-else style="overflow-x:auto;">
+              <table class="ont-result-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Fecha</th>
+                    <th>Modo</th>
+                    <th>Modelo</th>
+                    <th>Host</th>
+                    <th>ONTs</th>
+                    <th>Éxitos</th>
+                    <th>Errores</th>
+                    <th>Tiempo</th>
+                    <th>Avg/ONT</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="rec in dashHistory" :key="rec.id" @click="showHistoryDetail(rec.id)" style="cursor:pointer;" :style="{ background: dashDetailId === rec.id ? 'var(--primary-light)' : '' }">
+                    <td>{{ rec.id }}</td>
+                    <td>{{ formatScheduledAt(rec.timestamp) }}</td>
+                    <td>{{ rec.mode }}</td>
+                    <td>{{ rec.olt_model === 'huawei' ? 'Huawei' : 'ZTE' }}</td>
+                    <td>{{ rec.olt_host }}</td>
+                    <td>{{ rec.total_onts }}</td>
+                    <td style="color:var(--success);font-weight:600;">{{ rec.success_count }}</td>
+                    <td :style="{ color: rec.error_count > 0 ? 'var(--danger)' : 'var(--success)', fontWeight: 600 }">{{ rec.error_count }}</td>
+                    <td>{{ formatTime(rec.wall_clock_time_s) }}</td>
+                    <td>{{ rec.avg_ont_time_ms.toFixed(1) }} ms</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Detalle de ejecución -->
+          <div v-if="dashDetail" class="card">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <h3>📝 Detalle — Ejecución #{{ dashDetail.id }}</h3>
+              <button class="btn btn-sm" style="background:var(--border);color:var(--text);" @click="dashDetail = null; dashDetailId = null;">✕ Cerrar</button>
+            </div>
             <div class="stats-grid">
               <div class="stat-card">
-                <div class="stat-label">Migration Window</div>
-                <div class="stat-value highlight">{{ formatTime(step2Result.migration_window_time_s) }}</div>
+                <div class="stat-label">Modo</div>
+                <div class="stat-value" style="font-size:1rem;">{{ dashDetail.mode }}</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">Modelo</div>
+                <div class="stat-value" style="font-size:1rem;">{{ dashDetail.olt_model }}</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">Host</div>
+                <div class="stat-value" style="font-size:1rem;">{{ dashDetail.olt_host }}</div>
               </div>
               <div class="stat-card">
                 <div class="stat-label">Total ONTs</div>
-                <div class="stat-value">{{ step2Result.total_onts }}</div>
+                <div class="stat-value">{{ dashDetail.total_onts }}</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">Éxitos</div>
+                <div class="stat-value" style="color:var(--success);">{{ dashDetail.success_count }}</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">Errores</div>
+                <div class="stat-value" :style="{ color: dashDetail.error_count > 0 ? 'var(--danger)' : 'var(--success)' }">{{ dashDetail.error_count }}</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">Tiempo Total</div>
+                <div class="stat-value" style="font-size:1rem;">{{ formatTime(dashDetail.wall_clock_time_s) }}</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">Avg/ONT</div>
+                <div class="stat-value" style="font-size:1rem;">{{ dashDetail.avg_ont_time_ms.toFixed(1) }} ms</div>
+              </div>
+              <div class="stat-card" v-if="dashDetail.migration_window_s">
+                <div class="stat-label">Migration Window</div>
+                <div class="stat-value highlight" style="font-size:1rem;">{{ formatTime(dashDetail.migration_window_s) }}</div>
               </div>
             </div>
-            <div class="stats-grid">
-              <div class="stat-card">
-                <div class="stat-label">Deprovisioning</div>
-                <div class="stat-value">{{ formatTime(step2Result.deprovision.wall_clock_time_s) }}</div>
-              </div>
-              <div class="stat-card">
-                <div class="stat-label">Deprov. Success</div>
-                <div class="stat-value" style="color:var(--success)">{{ step2Result.deprovision.success_count }}</div>
-              </div>
-              <div class="stat-card">
-                <div class="stat-label">Deprov. Errors</div>
-                <div class="stat-value" :style="{ color: step2Result.deprovision.error_count > 0 ? 'var(--danger)' : 'var(--success)' }">{{ step2Result.deprovision.error_count }}</div>
-              </div>
-            </div>
-            <div class="stats-grid">
-              <div class="stat-card">
-                <div class="stat-label">Reprovisioning</div>
-                <div class="stat-value">{{ formatTime(step2Result.reprovision.wall_clock_time_s) }}</div>
-              </div>
-              <div class="stat-card">
-                <div class="stat-label">Reprov. Success</div>
-                <div class="stat-value" style="color:var(--success)">{{ step2Result.reprovision.success_count }}</div>
-              </div>
-              <div class="stat-card">
-                <div class="stat-label">Reprov. Errors</div>
-                <div class="stat-value" :style="{ color: step2Result.reprovision.error_count > 0 ? 'var(--danger)' : 'var(--success)' }">{{ step2Result.reprovision.error_count }}</div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="btn-group" v-if="config.mode !== 'migration_two_step' || migrationStep === 1">
-          <button class="btn btn-primary" @click="startTest" :disabled="running">
-            {{ config.mode === 'migration' ? '🔄 Start Migration' : config.mode === 'migration_two_step' ? '▶️ Start Step 1 (Provisioning)' : '▶️ Start Test' }}
-          </button>
-        </div>
-        <div class="error-msg" v-if="errorMsg">{{ errorMsg }}</div>
-      </div>
-
-      <!-- ONT QUERY PANEL -->
-      <div class="card" v-if="view === 'config'">
-        <h2>🔍 ONT Query</h2>
-        <div class="form-grid">
-          <div class="form-group full">
-            <label>Serial Number</label>
-            <input type="text" v-model="ontQuery.serial_number" placeholder="HWTC12345678" required>
-          </div>
-          <div class="form-group">
-            <label>OLT IP Address</label>
-            <input type="text" v-model="ontQuery.olt_host" placeholder="10.0.0.1">
-          </div>
-          <div class="form-group">
-            <label>SNMP Community</label>
-            <input type="text" v-model="ontQuery.snmp_community" placeholder="public">
-          </div>
-          <div class="form-group">
-            <label>SNMP Port</label>
-            <input type="number" v-model.number="ontQuery.snmp_port" min="1" max="65535">
-          </div>
-          <div class="form-group">
-            <label>OLT Model</label>
-            <select v-model="ontQuery.olt_model">
-              <option value="huawei">Huawei MA5800</option>
-              <option value="zte">ZTE C600</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label>Shelf</label>
-            <input type="number" v-model.number="ontQuery.shelf" min="0">
-          </div>
-          <div class="form-group">
-            <label>Slot</label>
-            <input type="number" v-model.number="ontQuery.slot" min="0">
-          </div>
-          <div class="form-group">
-            <label>PON Port</label>
-            <input type="number" v-model.number="ontQuery.pon_port" min="0">
-          </div>
-        </div>
-        <div class="btn-group">
-          <button class="btn btn-primary" @click="queryOnt" :disabled="ontQueryLoading || !ontQuery.serial_number.trim()">
-            {{ ontQueryLoading ? '⏳ Querying...' : '🔍 Query' }}
-          </button>
-        </div>
-        <div class="error-msg" v-if="ontQueryError">{{ ontQueryError }}</div>
-
-        <!-- ONT Query Results -->
-        <div v-if="ontQueryResult" style="margin-top: 1rem;">
-          <div class="success-msg" v-if="ontQueryResult.found">
-            ONT found: {{ ontQueryResult.serial_number }}
-          </div>
-
-          <h3 style="font-size: 0.95rem; margin-top: 0.75rem; color: var(--primary);">ONT Information</h3>
-          <div class="ont-info-grid">
-            <div class="ont-info-item" v-for="(val, key) in ontQueryResult.ont_info" :key="key">
-              <div class="label">{{ key }}</div>
-              <div class="value">{{ val }}</div>
+            <div v-if="dashDetail.console_report" style="margin-top:0.75rem;">
+              <h4 style="font-size:0.85rem;color:var(--text-muted);margin-bottom:0.25rem;">Reporte de Consola</h4>
+              <div class="report-text">{{ dashDetail.console_report }}</div>
             </div>
           </div>
 
-          <div v-if="ontQueryResult.service_ports && ontQueryResult.service_ports.length > 0" style="margin-top: 0.75rem;">
-            <h3 style="font-size: 0.95rem; color: var(--primary);">Service Ports</h3>
-            <table class="ont-result-table">
+          <div v-if="dashError" class="card">
+            <div class="error-msg">{{ dashError }}</div>
+          </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════ -->
+        <!-- SECTION: Programador -->
+        <!-- ═══════════════════════════════════════════ -->
+        <div v-if="currentRoute === 'scheduler'">
+          <div class="page-header">
+            <h2>⏰ Programador</h2>
+            <p>Ejecuciones programadas de pruebas</p>
+          </div>
+
+          <!-- Formulario de programación -->
+          <div class="card">
+            <div class="collapsible-header" @click="sections.schedForm = !sections.schedForm">
+              <h3>📝 Nueva Ejecución Programada</h3>
+              <span class="collapse-icon" :class="{ open: sections.schedForm }">▼</span>
+            </div>
+            <div class="collapsible-body" :style="{ maxHeight: sections.schedForm ? '2000px' : '0px' }">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label>Nombre</label>
+                  <input type="text" v-model="schedForm.name" placeholder="Prueba nocturna">
+                </div>
+                <div class="form-group">
+                  <label>Tipo de Programación</label>
+                  <select v-model="schedForm.schedule_type">
+                    <option value="once">Única vez</option>
+                    <option value="daily">Diaria</option>
+                    <option value="weekly">Semanal</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>Fecha y Hora</label>
+                  <input type="datetime-local" v-model="schedForm.scheduled_at">
+                </div>
+                <div class="form-group">
+                  <label>Seleccionar OLT</label>
+                  <select @change="onSelectOltSched($event.target.value)">
+                    <option value="">— Ingreso manual —</option>
+                    <option v-for="olt in oltList" :key="olt.id" :value="olt.id">{{ olt.name }} ({{ olt.ip_address }})</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>OLT Model</label>
+                  <select v-model="schedForm.config.olt_model">
+                    <option value="huawei">Huawei MA5800</option>
+                    <option value="zte">ZTE C600</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>OLT IP</label>
+                  <input type="text" v-model="schedForm.config.olt_host" placeholder="10.0.0.1">
+                </div>
+                <div class="form-group">
+                  <label>SNMP Community</label>
+                  <input type="text" v-model="schedForm.config.snmp_community" placeholder="public">
+                </div>
+                <div class="form-group">
+                  <label>SNMP Port</label>
+                  <input type="number" v-model.number="schedForm.config.snmp_port" min="1" max="65535">
+                </div>
+                <div class="form-group">
+                  <label>ONTs per Port</label>
+                  <input type="number" v-model.number="schedForm.config.onts_per_port" min="1" max="128">
+                </div>
+                <div class="form-group">
+                  <label>Concurrency</label>
+                  <input type="number" v-model.number="schedForm.config.concurrency_level" min="1" max="64">
+                </div>
+              </div>
+              <div class="btn-group">
+                <button class="btn btn-primary" @click="createScheduledJob" :disabled="schedSaving || !schedForm.name || !schedForm.scheduled_at">
+                  {{ schedSaving ? '⏳ Guardando...' : '📅 Programar Ejecución' }}
+                </button>
+              </div>
+              <div v-if="schedError" class="error-msg">{{ schedError }}</div>
+              <div v-if="schedSuccess" class="success-msg">{{ schedSuccess }}</div>
+            </div>
+          </div>
+
+          <!-- Lista de jobs -->
+          <div class="card">
+            <h3>📋 Ejecuciones Programadas</h3>
+            <div class="btn-group" style="margin-top:0;margin-bottom:0.75rem;">
+              <button class="btn btn-sm btn-primary" @click="fetchScheduledJobs" :disabled="schedLoading">
+                {{ schedLoading ? '⏳' : '🔄' }} Actualizar
+              </button>
+            </div>
+            <div v-if="schedJobs.length === 0" style="text-align:center;color:var(--text-muted);padding:1.5rem;">
+              No hay ejecuciones programadas.
+            </div>
+            <table v-else class="ont-result-table">
               <thead>
                 <tr>
-                  <th v-for="key in Object.keys(ontQueryResult.service_ports[0])" :key="key">{{ key }}</th>
+                  <th>ID</th>
+                  <th>Nombre</th>
+                  <th>Tipo</th>
+                  <th>Programada</th>
+                  <th>Estado</th>
+                  <th>Última Ejecución</th>
+                  <th>Acciones</th>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="(sp, idx) in ontQueryResult.service_ports" :key="idx">
-                  <td v-for="key in Object.keys(ontQueryResult.service_ports[0])" :key="key">{{ sp[key] }}</td>
+                <tr v-for="job in schedJobs" :key="job.id">
+                  <td>{{ job.id }}</td>
+                  <td>{{ job.name }}</td>
+                  <td>
+                    <span v-if="job.schedule_type === 'once'">Única</span>
+                    <span v-else-if="job.schedule_type === 'daily'">Diaria</span>
+                    <span v-else>Semanal</span>
+                  </td>
+                  <td>{{ formatScheduledAt(job.scheduled_at) }}</td>
+                  <td>
+                    <span :style="{ color: schedStatusColor(job.status), fontWeight: 600 }">
+                      {{ schedStatusLabel(job.status) }}
+                    </span>
+                  </td>
+                  <td>{{ job.last_run_at ? formatScheduledAt(job.last_run_at) : '—' }}</td>
+                  <td>
+                    <button v-if="job.status === 'pending'" class="btn btn-sm btn-danger" @click="cancelScheduledJob(job.id)">
+                      Cancelar
+                    </button>
+                    <span v-else style="color:var(--text-muted);font-size:0.8rem;">—</span>
+                  </td>
                 </tr>
               </tbody>
             </table>
           </div>
         </div>
-      </div>
 
-      <!-- PROGRESS PANEL -->
-      <div class="card" v-if="view === 'progress'">
-        <h2>📊 Real-Time Progress</h2>
-        <div v-if="currentPhase" style="margin-bottom:0.5rem;">
-          <span class="phase-badge" :class="'phase-' + currentPhaseNumber">
-            Phase {{ currentPhaseNumber }}: {{ currentPhaseLabel }}
-          </span>
-        </div>
-        <div class="progress-bar-container">
-          <div class="progress-bar-fill" :style="{ width: progressPercent + '%' }"></div>
-          <div class="progress-bar-text">{{ progressPercent.toFixed(1) }}%</div>
-        </div>
-        <div class="progress-info">
-          <div class="progress-stat">
-            <div class="label">Status</div>
-            <div class="value">{{ statusLabel }}</div>
-          </div>
-          <div class="progress-stat">
-            <div class="label">Completed ONTs</div>
-            <div class="value">{{ completedOnts }}</div>
-          </div>
-          <div class="progress-stat">
-            <div class="label">Errors</div>
-            <div class="value" :style="{ color: errorCount > 0 ? 'var(--danger)' : 'inherit' }">{{ errorCount }}</div>
-          </div>
-          <div class="progress-stat" v-if="currentPort !== null">
-            <div class="label">PON Port</div>
-            <div class="value">{{ currentPort }}</div>
-          </div>
-        </div>
-        <div class="event-log" ref="eventLog">
-          <div v-for="(ev, i) in eventLog" :key="i" :class="ev.cls">{{ ev.text }}</div>
-        </div>
-        <div class="btn-group">
-          <button class="btn btn-danger" @click="cancelView" v-if="!running">
-            ← Back to Configuration
-          </button>
-          <button class="btn btn-danger" @click="goHome" v-if="!running && errorCount > 0">
-            🏠 Home
-          </button>
-        </div>
-      </div>
-
-      <!-- RESULTS PANEL -->
-      <div class="card" v-if="view === 'results'">
-        <h2>📋 Results</h2>
-        <div v-if="results">
-          <div class="stats-grid">
-            <div class="stat-card" v-if="results.mode === 'migration'">
-              <div class="stat-label">Migration Window</div>
-              <div class="stat-value highlight">{{ formatTime(results.migration_window_time_s) }}</div>
-            </div>
-            <div class="stat-card">
-              <div class="stat-label">Total Time</div>
-              <div class="stat-value">{{ formatTime(results.mode === 'migration' ? results.total_time_s : results.wall_clock_time_s) }}</div>
-            </div>
-            <div class="stat-card">
-              <div class="stat-label">Total ONTs</div>
-              <div class="stat-value">{{ results.total_onts }}</div>
-            </div>
-            <div class="stat-card">
-              <div class="stat-label">Concurrency</div>
-              <div class="stat-value">{{ results.concurrency_level }}</div>
-            </div>
-            <div class="stat-card" v-if="results.mode === 'provision'">
-              <div class="stat-label">Successful</div>
-              <div class="stat-value" style="color:var(--success)">{{ results.success_count }}</div>
-            </div>
-            <div class="stat-card" v-if="results.mode === 'provision'">
-              <div class="stat-label">Errors</div>
-              <div class="stat-value" :style="{ color: results.error_count > 0 ? 'var(--danger)' : 'var(--success)' }">{{ results.error_count }}</div>
-            </div>
+        <!-- ═══════════════════════════════════════════ -->
+        <!-- SECTION: Salud OLT -->
+        <!-- ═══════════════════════════════════════════ -->
+        <div v-if="currentRoute === 'health'">
+          <div class="page-header">
+            <h2>💚 Salud OLT</h2>
+            <p>Monitoreo de CPU, memoria y temperatura de OLTs</p>
           </div>
 
-          <div class="tabs">
-            <div class="tab" :class="{ active: resultsTab === 'report' }" @click="resultsTab = 'report'">Report</div>
-            <div class="tab" :class="{ active: resultsTab === 'raw' }" @click="resultsTab = 'raw'">JSON</div>
+          <!-- Selector y controles -->
+          <div class="card">
+            <h3>🖥️ Seleccionar OLT</h3>
+            <div class="form-grid">
+              <div class="form-group">
+                <label>OLT</label>
+                <select v-model="healthOltId">
+                  <option value="">— Seleccionar OLT —</option>
+                  <option v-for="olt in oltList" :key="olt.id" :value="olt.id">{{ olt.name }} ({{ olt.ip_address }})</option>
+                </select>
+              </div>
+              <div class="form-group" style="justify-content:flex-end;">
+                <div class="btn-group" style="margin-top:0;">
+                  <button class="btn btn-primary" @click="fetchHealth" :disabled="!healthOltId || healthLoading">
+                    {{ healthLoading ? '⏳ Consultando...' : '🔍 Consultar Salud' }}
+                  </button>
+                  <button v-if="!healthPolling" class="btn btn-success" @click="startHealthPolling" :disabled="!healthOltId">
+                    ▶ Monitoreo Continuo
+                  </button>
+                  <button v-else class="btn btn-danger" @click="stopHealthPolling">
+                    ⏹ Detener Monitoreo
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div v-if="healthError" class="error-msg">{{ healthError }}</div>
           </div>
 
-          <div v-if="resultsTab === 'report'" class="report-text">{{ results.console_report }}</div>
-          <div v-if="resultsTab === 'raw'" class="report-text">{{ JSON.stringify(results, null, 2) }}</div>
+          <!-- Gauges de métricas -->
+          <div v-if="healthData" class="card">
+            <h3>📊 Métricas de Salud — {{ healthData.olt_name }}</h3>
+            <p style="font-size:0.78rem;color:var(--text-muted);margin-bottom:1rem;">
+              Última actualización: {{ healthData.timestamp }}
+              <span v-if="healthPolling" style="margin-left:0.5rem;color:var(--success);font-weight:600;">● Monitoreo activo</span>
+            </p>
+            <div class="stats-grid" style="grid-template-columns:repeat(3,1fr);">
+              <!-- CPU -->
+              <div class="stat-card">
+                <div class="stat-label">🔧 CPU</div>
+                <div v-if="healthData.cpu.value !== null">
+                  <div class="stat-value" :style="{color: healthColorVar(healthData.cpu.color)}">{{ healthData.cpu.value.toFixed(1) }}%</div>
+                  <div class="progress-bar-container" style="height:1.2rem;margin-top:0.5rem;">
+                    <div class="progress-bar-fill" :style="{width: healthData.cpu.value + '%', background: healthColorHex(healthData.cpu.color)}"></div>
+                  </div>
+                </div>
+                <div v-else style="color:var(--text-muted);font-size:0.85rem;margin-top:0.5rem;">
+                  ⚠️ {{ healthData.cpu.error }}
+                </div>
+              </div>
+              <!-- Memoria -->
+              <div class="stat-card">
+                <div class="stat-label">💾 Memoria</div>
+                <div v-if="healthData.memory.value !== null">
+                  <div class="stat-value" :style="{color: healthColorVar(healthData.memory.color)}">{{ healthData.memory.value.toFixed(1) }}%</div>
+                  <div class="progress-bar-container" style="height:1.2rem;margin-top:0.5rem;">
+                    <div class="progress-bar-fill" :style="{width: healthData.memory.value + '%', background: healthColorHex(healthData.memory.color)}"></div>
+                  </div>
+                </div>
+                <div v-else style="color:var(--text-muted);font-size:0.85rem;margin-top:0.5rem;">
+                  ⚠️ {{ healthData.memory.error }}
+                </div>
+              </div>
+              <!-- Temperatura -->
+              <div class="stat-card">
+                <div class="stat-label">🌡️ Temperatura</div>
+                <div v-if="healthData.temperature.value !== null">
+                  <div class="stat-value" :style="{color: healthColorVar(healthData.temperature.color)}">{{ healthData.temperature.value.toFixed(1) }}°C</div>
+                  <div class="progress-bar-container" style="height:1.2rem;margin-top:0.5rem;">
+                    <div class="progress-bar-fill" :style="{width: Math.min(healthData.temperature.value, 100) + '%', background: healthColorHex(healthData.temperature.color)}"></div>
+                  </div>
+                </div>
+                <div v-else style="color:var(--text-muted);font-size:0.85rem;margin-top:0.5rem;">
+                  ⚠️ {{ healthData.temperature.error }}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
 
-          <div class="btn-group">
-            <button class="btn btn-success" @click="exportCsv">📥 Export CSV</button>
-            <button class="btn btn-primary" @click="newTest">🔄 New Test</button>
-            <button class="btn btn-danger" @click="goHome">🏠 Home</button>
+        <!-- ═══════════════════════════════════════════ -->
+        <!-- SECTION: Alarmas -->
+        <!-- ═══════════════════════════════════════════ -->
+        <div v-if="currentRoute === 'alarms'">
+          <div class="page-header">
+            <h2>🔔 Alarmas</h2>
+            <p>Notificaciones y alertas del sistema</p>
+          </div>
+
+          <!-- Controles de filtro -->
+          <div class="card" style="margin-bottom: 1rem;">
+            <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
+              <label style="display: flex; align-items: center; gap: 0.4rem; cursor: pointer;">
+                <input type="checkbox" v-model="alarmFilterUnread" @change="fetchAlarms()">
+                Solo no leídas
+              </label>
+              <button class="btn btn-sm" @click="markAllAlarmsRead()" :disabled="unreadAlarmCount === 0">
+                ✅ Marcar todas como leídas
+              </button>
+              <button class="btn btn-sm" @click="fetchAlarms()">🔄 Actualizar</button>
+              <span style="margin-left: auto; color: var(--text-secondary); font-size: 0.85rem;">
+                {{ alarmList.length }} alarma(s) · {{ unreadAlarmCount }} sin leer
+              </span>
+            </div>
+          </div>
+
+          <!-- Lista de alarmas -->
+          <div class="card">
+            <div v-if="alarmLoading" style="text-align: center; padding: 2rem;">
+              <div class="spinner"></div>
+              <p>Cargando alarmas...</p>
+            </div>
+            <div v-else-if="alarmList.length === 0" class="placeholder-section">
+              <div class="placeholder-icon">✅</div>
+              <h3>Sin alarmas</h3>
+              <p>No hay alarmas {{ alarmFilterUnread ? 'sin leer' : '' }} en el sistema.</p>
+            </div>
+            <div v-else>
+              <div
+                v-for="alarm in alarmList"
+                :key="alarm.id"
+                class="alarm-item"
+                :class="{ 'alarm-unread': !alarm.read, ['alarm-' + alarm.severity]: true }"
+                @click="markAlarmRead(alarm)"
+              >
+                <div class="alarm-icon">
+                  <span v-if="alarm.severity === 'error'">🔴</span>
+                  <span v-else-if="alarm.severity === 'warning'">🟡</span>
+                  <span v-else>🔵</span>
+                </div>
+                <div class="alarm-content">
+                  <div class="alarm-message">{{ alarm.message }}</div>
+                  <div class="alarm-detail" v-if="alarm.detail">{{ alarm.detail }}</div>
+                  <div class="alarm-meta">
+                    <span class="alarm-source">{{ alarm.source }}</span>
+                    <span class="alarm-time">{{ alarm.created_at }}</span>
+                  </div>
+                </div>
+                <div class="alarm-status">
+                  <span v-if="!alarm.read" class="alarm-dot"></span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
-        <div v-else-if="resultError">
-          <div class="error-msg">{{ resultError }}</div>
-          <div class="btn-group">
-            <button class="btn btn-danger" @click="goHome">🏠 Home</button>
+
+        <!-- ═══════════════════════════════════════════ -->
+        <!-- SECTION: Import CSV -->
+        <!-- ═══════════════════════════════════════════ -->
+        <div v-if="currentRoute === 'csv'">
+          <div class="page-header">
+            <h2>📥 Import CSV</h2>
+            <p>Importación batch de ONTs desde archivo CSV</p>
+          </div>
+
+          <!-- Upload & Validate -->
+          <div class="card">
+            <h3>📄 Archivo CSV</h3>
+            <p style="font-size:0.82rem;color:var(--text-muted);margin-bottom:0.75rem;">
+              Columnas requeridas: <code>serial_number, pon_port, ont_id, shelf, slot</code>.
+              Opcionales: <code>line_profile, service_profile, mgmt_vlan, hsi_vlan, description</code>.
+            </p>
+            <div class="form-grid">
+              <div class="form-group full">
+                <label>Seleccionar archivo CSV</label>
+                <input type="file" accept=".csv" @change="csvFile = $event.target.files[0]" style="font-size:0.9rem;">
+              </div>
+              <div class="form-group full">
+                <label>Seleccionar OLT guardada (para configuración SNMP)</label>
+                <select @change="onSelectOltCsv($event.target.value)">
+                  <option value="">— Ingreso manual —</option>
+                  <option v-for="olt in oltList" :key="olt.id" :value="olt.id">{{ olt.name }} ({{ olt.ip_address }})</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>OLT IP</label>
+                <input type="text" v-model="csvConfig.olt_host" placeholder="10.0.0.1">
+              </div>
+              <div class="form-group">
+                <label>Modelo</label>
+                <select v-model="csvConfig.olt_model">
+                  <option value="huawei">Huawei MA5800</option>
+                  <option value="zte">ZTE C600</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>SNMP Community</label>
+                <input type="text" v-model="csvConfig.snmp_community" placeholder="public">
+              </div>
+              <div class="form-group">
+                <label>SNMP Port</label>
+                <input type="number" v-model.number="csvConfig.snmp_port" min="1" max="65535">
+              </div>
+            </div>
+            <div class="btn-group">
+              <button class="btn btn-primary" @click="validateCsv" :disabled="csvValidating || !csvFile">
+                {{ csvValidating ? '⏳ Validando...' : '🔍 Validar CSV' }}
+              </button>
+            </div>
+            <div class="error-msg" v-if="csvError">{{ csvError }}</div>
+          </div>
+
+          <!-- Preview -->
+          <div class="card" v-if="csvPreview">
+            <h3>👁️ Vista Previa</h3>
+            <div style="margin-bottom:0.75rem;">
+              <span v-if="csvPreview.valid" class="phase-badge phase-3">✓ CSV Válido</span>
+              <span v-else class="phase-badge" style="background:var(--danger);">✗ CSV con errores</span>
+              <span style="margin-left:0.75rem;font-size:0.85rem;color:var(--text-muted);">
+                {{ csvPreview.total_rows }} filas totales — mostrando {{ csvPreview.preview.length }}
+              </span>
+            </div>
+
+            <!-- Validation errors -->
+            <div v-if="csvPreview.errors && csvPreview.errors.length > 0" class="error-msg" style="margin-bottom:0.75rem;">
+              <strong>Errores de validación ({{ csvPreview.errors.length }}):</strong>
+              <ul style="margin:0.25rem 0 0 1rem;font-size:0.82rem;">
+                <li v-for="(err, i) in csvPreview.errors.slice(0, 20)" :key="i">
+                  Fila {{ err.row }}, campo <code>{{ err.field }}</code>: {{ err.message }}
+                </li>
+                <li v-if="csvPreview.errors.length > 20">... y {{ csvPreview.errors.length - 20 }} errores más</li>
+              </ul>
+            </div>
+
+            <!-- Preview table -->
+            <div v-if="csvPreview.preview.length > 0" style="overflow-x:auto;">
+              <table class="ont-result-table">
+                <thead>
+                  <tr>
+                    <th v-for="col in csvPreview.columns_found" :key="col">{{ col }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(row, idx) in csvPreview.preview" :key="idx">
+                    <td v-for="col in csvPreview.columns_found" :key="col">{{ row[col] || '' }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Confirm import button -->
+            <div class="btn-group" v-if="csvPreview.valid">
+              <button class="btn btn-success" @click="executeCsvImport" :disabled="csvImporting">
+                {{ csvImporting ? '⏳ Importando...' : '✅ Confirmar Importación (' + csvPreview.total_rows + ' ONTs)' }}
+              </button>
+            </div>
+          </div>
+
+          <!-- Import Results -->
+          <div class="card" v-if="csvImportResult">
+            <h3>📊 Resultado de Importación</h3>
+            <div class="stats-grid">
+              <div class="stat-card">
+                <div class="stat-label">Total</div>
+                <div class="stat-value">{{ csvImportResult.total }}</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">Exitosos</div>
+                <div class="stat-value" style="color:var(--success)">{{ csvImportResult.success_count }}</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">Errores</div>
+                <div class="stat-value" :style="{ color: csvImportResult.error_count > 0 ? 'var(--danger)' : 'var(--success)' }">{{ csvImportResult.error_count }}</div>
+              </div>
+            </div>
+            <div v-if="csvImportResult.success_count > 0" class="success-msg">
+              Se aprovisionaron {{ csvImportResult.success_count }} ONTs correctamente.
+            </div>
+            <div v-if="csvImportResult.error_count > 0" class="error-msg">
+              {{ csvImportResult.error_count }} ONTs fallaron durante el aprovisionamiento.
+            </div>
           </div>
         </div>
-      </div>
+
+        <!-- ═══════════════════════════════════════════ -->
+        <!-- SECTION: Multi-OLT -->
+        <!-- ═══════════════════════════════════════════ -->
+        <div v-if="currentRoute === 'multi'">
+          <div class="page-header">
+            <h2>🔀 Testing Multi-OLT en Paralelo</h2>
+            <p>Ejecutar pruebas de aprovisionamiento contra múltiples OLTs simultáneamente</p>
+          </div>
+
+          <!-- OLT Selection -->
+          <div class="card">
+            <h3>🖥️ Seleccionar OLTs</h3>
+            <p style="font-size:0.82rem;color:var(--text-muted);margin-bottom:0.75rem;">
+              Selecciona múltiples OLTs del Gestor para ejecutar pruebas en paralelo. Cada OLT se ejecuta en un thread independiente.
+            </p>
+
+            <div v-if="oltList.length === 0" style="text-align:center;color:var(--text-muted);padding:1rem;">
+              No hay OLTs guardadas. Ve a <a href="#olts" style="color:var(--primary);cursor:pointer;">Gestión OLTs</a> para crear una.
+            </div>
+            <div v-else>
+              <label style="font-size:0.78rem;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.03em;">
+                Seleccionar OLTs ({{ multiOltSelected.length }} seleccionadas)
+              </label>
+              <div class="multi-olt-checkbox-list">
+                <label v-for="olt in oltList" :key="olt.id"
+                       class="multi-olt-checkbox-item"
+                       :class="{ selected: multiOltSelected.includes(olt.id) }">
+                  <input type="checkbox" :value="olt.id" v-model="multiOltSelected">
+                  <div>
+                    <div class="olt-label">{{ olt.name }}</div>
+                    <div class="olt-ip">{{ olt.ip_address }} — {{ olt.model === 'huawei' ? 'Huawei' : 'ZTE' }}</div>
+                  </div>
+                </label>
+              </div>
+
+              <!-- Test config for multi-OLT -->
+              <div style="margin-top:1rem;">
+                <div class="collapsible-header" @click="sections.multiOltConfig = !sections.multiOltConfig">
+                  <h3 style="font-size:0.9rem;">⚙️ Configuración de Prueba</h3>
+                  <span class="collapse-icon" :class="{ open: sections.multiOltConfig }">▼</span>
+                </div>
+                <div class="collapsible-body" :style="{ maxHeight: sections.multiOltConfig ? '1200px' : '0px' }">
+                  <div class="form-grid">
+                    <div class="form-group">
+                      <label>Modo de Ejecución</label>
+                      <select v-model="multiOltMode">
+                        <option value="provision">Simple Provisioning</option>
+                        <option value="migration">Full Migration</option>
+                      </select>
+                    </div>
+                    <div class="form-group">
+                      <label>PON Ports (comma-separated)</label>
+                      <input type="text" v-model="multiOltPonPorts" placeholder="0,1,2">
+                    </div>
+                    <div class="form-group">
+                      <label>ONTs per Port</label>
+                      <input type="number" v-model.number="multiOltOntsPerPort" min="1" max="128">
+                    </div>
+                    <div class="form-group">
+                      <label>Serial Prefix</label>
+                      <input type="text" v-model="multiOltSerialPrefix" maxlength="8" placeholder="TEST">
+                    </div>
+                    <div class="form-group">
+                      <label>Concurrency Level</label>
+                      <input type="number" v-model.number="multiOltConcurrency" min="1" max="64">
+                    </div>
+                    <div class="form-group">
+                      <label>SNMP Timeout (s)</label>
+                      <input type="number" v-model.number="multiOltSnmpTimeout" min="1" max="120" step="0.5">
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="btn-group">
+                <button class="btn btn-primary" @click="startMultiOltTest"
+                        :disabled="multiOltRunning || multiOltSelected.length < 2">
+                  {{ multiOltRunning ? '⏳ Ejecutando...' : '🚀 Iniciar Prueba Multi-OLT (' + multiOltSelected.length + ')' }}
+                </button>
+                <button v-if="multiOltSelected.length > 0" class="btn btn-sm"
+                        style="background:var(--border);color:var(--text);"
+                        @click="multiOltSelected = []">
+                  Deseleccionar todo
+                </button>
+              </div>
+              <div class="error-msg" v-if="multiOltError">{{ multiOltError }}</div>
+            </div>
+          </div>
+
+          <!-- Per-OLT progress panels -->
+          <div class="card" v-if="Object.keys(multiOltStatus).length > 0">
+            <h3>📊 Progreso por OLT</h3>
+            <div class="multi-olt-grid">
+              <div v-for="(olt, oltId) in multiOltStatus" :key="oltId" class="multi-olt-panel">
+                <h4>
+                  🖥️ {{ olt.olt_name }}
+                  <span class="multi-olt-status" :class="olt.status">
+                    {{ multiOltStatusLabel(olt.status) }}
+                  </span>
+                </h4>
+                <!-- Progress bar -->
+                <div v-if="olt.progress && olt.progress.percent_complete != null" class="progress-bar-container" style="height:1.2rem;">
+                  <div class="progress-bar-fill" :style="{ width: olt.progress.percent_complete + '%' }"></div>
+                  <div class="progress-bar-text" style="font-size:0.72rem;">{{ olt.progress.percent_complete.toFixed(1) }}%</div>
+                </div>
+                <!-- Error message -->
+                <div v-if="olt.error" class="error-msg" style="margin-top:0.5rem;font-size:0.82rem;">{{ olt.error }}</div>
+                <!-- Summary when completed -->
+                <div v-if="olt.summary" style="margin-top:0.5rem;">
+                  <div class="progress-info" style="margin-top:0;">
+                    <div class="progress-stat">
+                      <div class="label">Modo</div>
+                      <div class="value" style="font-size:0.85rem;">{{ olt.summary.mode }}</div>
+                    </div>
+                    <div class="progress-stat">
+                      <div class="label">ONTs</div>
+                      <div class="value" style="font-size:0.85rem;">{{ olt.summary.total_onts }}</div>
+                    </div>
+                    <div class="progress-stat" v-if="olt.summary.success_count != null">
+                      <div class="label">Éxitos</div>
+                      <div class="value" style="font-size:0.85rem;color:var(--success);">{{ olt.summary.success_count }}</div>
+                    </div>
+                    <div class="progress-stat" v-if="olt.summary.error_count != null">
+                      <div class="label">Errores</div>
+                      <div class="value" style="font-size:0.85rem;" :style="{ color: olt.summary.error_count > 0 ? 'var(--danger)' : 'var(--success)' }">{{ olt.summary.error_count }}</div>
+                    </div>
+                    <div class="progress-stat" v-if="olt.summary.wall_clock_time_s != null">
+                      <div class="label">Tiempo</div>
+                      <div class="value" style="font-size:0.85rem;">{{ formatTime(olt.summary.wall_clock_time_s) }}</div>
+                    </div>
+                    <div class="progress-stat" v-if="olt.summary.avg_ont_time_ms != null">
+                      <div class="label">Avg/ONT</div>
+                      <div class="value" style="font-size:0.85rem;">{{ olt.summary.avg_ont_time_ms.toFixed(1) }} ms</div>
+                    </div>
+                    <div class="progress-stat" v-if="olt.summary.migration_window_time_s != null">
+                      <div class="label">Migration Window</div>
+                      <div class="value" style="font-size:0.85rem;color:var(--danger);">{{ formatTime(olt.summary.migration_window_time_s) }}</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Comparative report table -->
+          <div class="card" v-if="multiOltAllDone && multiOltCompletedCount > 0">
+            <h3>📋 Reporte Comparativo</h3>
+            <div style="overflow-x:auto;">
+              <table class="compare-table">
+                <thead>
+                  <tr>
+                    <th>Métrica</th>
+                    <th v-for="(olt, oltId) in multiOltStatus" :key="oltId">{{ olt.olt_name }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Estado</td>
+                    <td v-for="(olt, oltId) in multiOltStatus" :key="oltId">
+                      <span class="multi-olt-status" :class="olt.status">{{ multiOltStatusLabel(olt.status) }}</span>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Modo</td>
+                    <td v-for="(olt, oltId) in multiOltStatus" :key="oltId">{{ olt.summary ? olt.summary.mode : '—' }}</td>
+                  </tr>
+                  <tr>
+                    <td>Total ONTs</td>
+                    <td v-for="(olt, oltId) in multiOltStatus" :key="oltId">{{ olt.summary ? olt.summary.total_onts : '—' }}</td>
+                  </tr>
+                  <tr>
+                    <td>Éxitos</td>
+                    <td v-for="(olt, oltId) in multiOltStatus" :key="oltId"
+                        :style="{ color: olt.summary && olt.summary.success_count != null ? 'var(--success)' : '' }">
+                      {{ olt.summary && olt.summary.success_count != null ? olt.summary.success_count : '—' }}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Errores</td>
+                    <td v-for="(olt, oltId) in multiOltStatus" :key="oltId"
+                        :style="{ color: olt.summary && olt.summary.error_count > 0 ? 'var(--danger)' : '' }">
+                      {{ olt.summary && olt.summary.error_count != null ? olt.summary.error_count : '—' }}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Tiempo Total</td>
+                    <td v-for="(olt, oltId) in multiOltStatus" :key="oltId">
+                      {{ olt.summary && olt.summary.wall_clock_time_s != null ? formatTime(olt.summary.wall_clock_time_s) : (olt.summary && olt.summary.total_time_s != null ? formatTime(olt.summary.total_time_s) : '—') }}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Avg/ONT (ms)</td>
+                    <td v-for="(olt, oltId) in multiOltStatus" :key="oltId">
+                      {{ olt.summary && olt.summary.avg_ont_time_ms != null ? olt.summary.avg_ont_time_ms.toFixed(1) : '—' }}
+                    </td>
+                  </tr>
+                  <tr v-if="multiOltHasMigration">
+                    <td>Migration Window</td>
+                    <td v-for="(olt, oltId) in multiOltStatus" :key="oltId"
+                        style="font-weight:600;color:var(--danger);">
+                      {{ olt.summary && olt.summary.migration_window_time_s != null ? formatTime(olt.summary.migration_window_time_s) : '—' }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+      </main>
     </div>
+    </template>
   </div>
 
   <script>
-  const { createApp, ref, reactive, computed, nextTick, onBeforeUnmount } = Vue;
+  const { createApp, ref, reactive, computed, nextTick, onMounted, onBeforeUnmount, watch } = Vue;
 
   createApp({
     setup() {
+      // --- Auth ---
+      const authToken = ref(localStorage.getItem('jwt_token') || '');
+      const authenticated = ref(false);
+      const loginUsername = ref('');
+      const loginPassword = ref('');
+      const loginError = ref('');
+      const loginLoading = ref(false);
+
+      function checkAuth() {
+        const token = localStorage.getItem('jwt_token');
+        if (!token) { authenticated.value = false; return; }
+        // Decode JWT payload to check expiration
+        try {
+          const parts = token.split('.');
+          if (parts.length !== 3) { authenticated.value = false; return; }
+          const payload = JSON.parse(atob(parts[1]));
+          if (payload.exp && payload.exp * 1000 < Date.now()) {
+            localStorage.removeItem('jwt_token');
+            authToken.value = '';
+            authenticated.value = false;
+            return;
+          }
+        } catch (_) {
+          localStorage.removeItem('jwt_token');
+          authToken.value = '';
+          authenticated.value = false;
+          return;
+        }
+        authToken.value = token;
+        authenticated.value = true;
+      }
+
+      async function doLogin() {
+        loginError.value = '';
+        loginLoading.value = true;
+        try {
+          const resp = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: loginUsername.value, password: loginPassword.value }),
+          });
+          if (!resp.ok) {
+            const err = await resp.json().catch(() => ({}));
+            loginError.value = err.detail || 'Credenciales inválidas';
+            return;
+          }
+          const data = await resp.json();
+          localStorage.setItem('jwt_token', data.token);
+          authToken.value = data.token;
+          authenticated.value = true;
+          loginUsername.value = '';
+          loginPassword.value = '';
+        } catch (e) {
+          loginError.value = 'No se pudo conectar al servidor';
+        } finally {
+          loginLoading.value = false;
+        }
+      }
+
+      async function doLogout() {
+        try {
+          await authFetch('/api/auth/logout', { method: 'POST' });
+        } catch (_) {}
+        localStorage.removeItem('jwt_token');
+        authToken.value = '';
+        authenticated.value = false;
+      }
+
+      // Wrapper for fetch that includes JWT token and handles 401
+      async function authFetch(url, options = {}) {
+        const token = localStorage.getItem('jwt_token');
+        if (!options.headers) {
+          options.headers = {};
+        }
+        // Don't override Content-Type for FormData
+        if (token) {
+          options.headers['Authorization'] = 'Bearer ' + token;
+        }
+        const resp = await fetch(url, options);
+        if (resp.status === 401) {
+          localStorage.removeItem('jwt_token');
+          authToken.value = '';
+          authenticated.value = false;
+        }
+        return resp;
+      }
+
+      // Check auth on load
+      checkAuth();
+
+      // Periodically check token expiration
+      const authCheckInterval = setInterval(() => {
+        if (authenticated.value) checkAuth();
+      }, 60000);
+
+      // --- Dark Mode ---
+      const darkMode = ref(localStorage.getItem('darkMode') === 'true');
+
+      function applyDarkMode(isDark) {
+        if (isDark) {
+          document.documentElement.classList.add('dark');
+        } else {
+          document.documentElement.classList.remove('dark');
+        }
+      }
+
+      function toggleDarkMode() {
+        darkMode.value = !darkMode.value;
+        localStorage.setItem('darkMode', darkMode.value);
+        applyDarkMode(darkMode.value);
+      }
+
+      // Restore dark mode preference on load
+      applyDarkMode(darkMode.value);
+
+      // --- Navigation ---
+      const navItems = [
+        { route: 'config', icon: '⚙️', label: 'Configuración' },
+        { route: 'query', icon: '🔍', label: 'Consulta ONT' },
+        { route: 'migration', icon: '🔄', label: 'Migración' },
+        { route: 'results', icon: '📋', label: 'Resultados' },
+        { route: 'olts', icon: '🖥️', label: 'Gestión OLTs' },
+        { route: 'cli', icon: '✅', label: 'Verificación CLI' },
+        { route: 'dashboard', icon: '📊', label: 'Dashboard' },
+        { route: 'scheduler', icon: '⏰', label: 'Programador' },
+        { route: 'health', icon: '💚', label: 'Salud OLT' },
+        { route: 'alarms', icon: '🔔', label: 'Alarmas' },
+        { route: 'csv', icon: '📥', label: 'Import CSV' },
+        { route: 'multi', icon: '🔀', label: 'Multi-OLT' },
+      ];
+
+      const validRoutes = navItems.map(n => n.route);
+      const currentRoute = ref('config');
+      const sidebarOpen = ref(false);
+      const unreadAlarmCount = ref(0);
+      const alarmList = ref([]);
+      const alarmFilterUnread = ref(false);
+      const alarmLoading = ref(false);
+
+      function getRouteFromHash() {
+        const hash = window.location.hash.replace('#', '');
+        return validRoutes.includes(hash) ? hash : 'config';
+      }
+
+      function navigate(route) {
+        if (validRoutes.includes(route)) {
+          window.location.hash = '#' + route;
+          currentRoute.value = route;
+          sidebarOpen.value = false;
+          if (route === 'alarms') fetchAlarms();
+        }
+      }
+
+      function onHashChange() {
+        currentRoute.value = getRouteFromHash();
+      }
+
+      // --- Collapsible sections ---
+      const sections = reactive({
+        configForm: true,
+        queryForm: true,
+        resultsStats: true,
+        resultsReport: true,
+        oltForm: true,
+        schedForm: true,
+        dashFilters: true,
+        multiOlt: false,
+        multiOltConfig: false,
+      });
+
       // --- State ---
-      const view = ref('config');
       const running = ref(false);
       const errorMsg = ref('');
       const resultsTab = ref('report');
@@ -641,6 +2479,11 @@
       const resultError = ref('');
       const eventLog = ref([]);
       const eventLogEl = ref(null);
+
+      // SNMP Log state
+      const snmpLog = ref([]);
+      const snmpLogPaused = ref(false);
+      const snmpLogEl = ref(null);
 
       // Progress tracking
       const progressPercent = ref(0);
@@ -746,6 +2589,23 @@
         currentPhaseNumber.value = 0;
         statusLabel.value = 'Starting...';
         eventLog.value = [];
+        snmpLog.value = [];
+        snmpLogPaused.value = false;
+      }
+
+      function toggleSnmpLogPause() {
+        snmpLogPaused.value = !snmpLogPaused.value;
+        if (!snmpLogPaused.value) {
+          nextTick(() => {
+            const el = snmpLogEl.value;
+            if (el) el.scrollTop = el.scrollHeight;
+          });
+        }
+      }
+
+      function copySnmpLog() {
+        const text = snmpLog.value.map(e => e.text).join('\n');
+        navigator.clipboard.writeText(text).catch(() => {});
       }
 
       // --- SSE ---
@@ -852,17 +2712,36 @@
           fetchResults();
         });
 
+        evtSource.addEventListener('snmp_operation', (e) => {
+          try {
+            const d = JSON.parse(e.data);
+            const ts = d.timestamp ? d.timestamp.substring(11, 23) : '';
+            const ok = d.success !== false;
+            let line = '[' + ts + '] ' + (d.operation || '?') + ' ' + (d.oid || '');
+            if (d.value != null) line += ' = ' + d.value;
+            if (!ok) line += ' ✗ ' + (d.error_message || 'error');
+            if (d.duration_ms != null) line += ' (' + d.duration_ms.toFixed(1) + 'ms)';
+            snmpLog.value.push({ text: line, cls: ok ? 'snmp-ok' : 'snmp-error' });
+            if (snmpLog.value.length > 2000) snmpLog.value.shift();
+            if (!snmpLogPaused.value) {
+              nextTick(() => {
+                const el = snmpLogEl.value;
+                if (el) el.scrollTop = el.scrollHeight;
+              });
+            }
+          } catch (_) {}
+        });
+
         evtSource.addEventListener('ping', () => {});
 
         evtSource.onerror = () => {
-          // On error, poll status to check if test ended
           setTimeout(pollStatus, 2000);
         };
       }
 
       async function pollStatus() {
         try {
-          const resp = await fetch('/api/test/status');
+          const resp = await authFetch('/api/test/status');
           const data = await resp.json();
           if (data.status !== 'running') {
             running.value = false;
@@ -887,12 +2766,11 @@
         }
 
         const body = { ...config, pon_ports: ports };
-        // For two-step migration step 1, send mode as migration_step1
         if (config.mode === 'migration_two_step') {
           body.mode = 'migration_step1';
         }
         try {
-          const resp = await fetch('/api/test', {
+          const resp = await authFetch('/api/test', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(body),
@@ -905,7 +2783,6 @@
           running.value = true;
           resetProgress();
           statusLabel.value = config.mode === 'migration' ? 'Migration in progress' : 'Running...';
-          view.value = 'progress';
           connectSSE();
         } catch (e) {
           errorMsg.value = 'Could not connect to server: ' + e.message;
@@ -915,28 +2792,156 @@
       async function fetchResults() {
         resultError.value = '';
         try {
-          const resp = await fetch('/api/results');
+          const resp = await authFetch('/api/results');
           if (!resp.ok) {
             resultError.value = 'No results available.';
-            view.value = 'results';
+            navigate('results');
             return;
           }
           results.value = await resp.json();
           resultsTab.value = 'report';
-          view.value = 'results';
+          navigate('results');
         } catch (e) {
           resultError.value = 'Error fetching results: ' + e.message;
-          view.value = 'results';
+          navigate('results');
         }
       }
 
       function exportCsv() {
-        const a = document.createElement('a');
-        a.href = '/api/results/csv';
-        a.download = '';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
+        authFetch('/api/results/csv').then(resp => {
+          if (!resp.ok) return;
+          resp.blob().then(blob => {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'results.csv';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+          });
+        });
+      }
+
+      // --- Exportación PDF ---
+      function exportPDF() {
+        const r = results.value;
+        if (!r) return;
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        const pageWidth = doc.internal.pageSize.getWidth();
+        let y = 15;
+
+        // Encabezado
+        doc.setFontSize(16);
+        doc.setFont(undefined, 'bold');
+        doc.text('OLT Perf Tester — Reporte de Resultados', pageWidth / 2, y, { align: 'center' });
+        y += 8;
+        doc.setFontSize(9);
+        doc.setFont(undefined, 'normal');
+        doc.text('Fecha: ' + new Date().toLocaleString(), pageWidth / 2, y, { align: 'center' });
+        y += 10;
+
+        // Configuración de la prueba
+        doc.setFontSize(12);
+        doc.setFont(undefined, 'bold');
+        doc.text('Configuración', 14, y);
+        y += 6;
+        doc.setFontSize(9);
+        doc.setFont(undefined, 'normal');
+        const cfgLines = [
+          'Modo: ' + (r.mode === 'migration' ? 'Migración' : 'Aprovisionamiento'),
+          'Modelo OLT: ' + config.olt_model,
+          'Host OLT: ' + config.olt_host,
+          'Total ONTs: ' + r.total_onts,
+          'Concurrencia: ' + r.concurrency_level,
+        ];
+        cfgLines.forEach(line => {
+          doc.text(line, 14, y);
+          y += 5;
+        });
+        y += 4;
+
+        // Métricas resumen
+        doc.setFontSize(12);
+        doc.setFont(undefined, 'bold');
+        doc.text('Métricas Resumen', 14, y);
+        y += 6;
+        doc.setFontSize(9);
+        doc.setFont(undefined, 'normal');
+
+        if (r.mode === 'migration') {
+          doc.text('Migration Window Time: ' + formatTime(r.migration_window_time_s), 14, y); y += 5;
+          doc.text('Tiempo Total: ' + formatTime(r.total_time_s), 14, y); y += 5;
+
+          // Métricas de 3 fases
+          if (r.phases && r.phases.length) {
+            y += 4;
+            doc.setFontSize(11);
+            doc.setFont(undefined, 'bold');
+            doc.text('Métricas por Fase', 14, y);
+            y += 6;
+            const phaseLabels = { provision: 'Aprovisionamiento', deprovision: 'Desaprovisionamiento', reprovision: 'Re-aprovisionamiento' };
+            r.phases.forEach(ph => {
+              doc.setFontSize(10);
+              doc.setFont(undefined, 'bold');
+              doc.text('Fase ' + ph.phase_number + ': ' + (phaseLabels[ph.phase] || ph.phase), 14, y);
+              y += 5;
+              doc.setFontSize(9);
+              doc.setFont(undefined, 'normal');
+              doc.text('  ONTs: ' + ph.total_onts + '  |  Éxitos: ' + ph.success_count + '  |  Errores: ' + ph.error_count, 14, y); y += 5;
+              doc.text('  Tiempo: ' + formatTime(ph.wall_clock_time_s) + '  |  Promedio/ONT: ' + ph.avg_ont_time_ms.toFixed(1) + ' ms', 14, y); y += 7;
+            });
+          }
+        } else {
+          doc.text('Tiempo Total: ' + formatTime(r.wall_clock_time_s), 14, y); y += 5;
+          doc.text('Exitosos: ' + r.success_count, 14, y); y += 5;
+          doc.text('Errores: ' + r.error_count, 14, y); y += 5;
+        }
+        y += 4;
+
+        // Tabla de resultados por ONT
+        if (r.ont_results && r.ont_results.length) {
+          doc.setFontSize(12);
+          doc.setFont(undefined, 'bold');
+          doc.text('Resultados por ONT', 14, y);
+          y += 6;
+
+          // Encabezados de tabla
+          doc.setFontSize(8);
+          doc.setFont(undefined, 'bold');
+          const colX = [14, 50, 80, 110, 140];
+          doc.text('#', colX[0], y);
+          doc.text('Serial', colX[1], y);
+          doc.text('Estado', colX[2], y);
+          doc.text('Duración (ms)', colX[3], y);
+          if (r.mode === 'provision') doc.text('Error', colX[4], y);
+          y += 1;
+          doc.setDrawColor(180);
+          doc.line(14, y, pageWidth - 14, y);
+          y += 4;
+
+          doc.setFont(undefined, 'normal');
+          r.ont_results.forEach((ont, idx) => {
+            if (y > 275) {
+              doc.addPage();
+              y = 15;
+            }
+            doc.text(String(idx + 1), colX[0], y);
+            doc.text(ont.serial || '-', colX[1], y);
+            doc.text(ont.success ? 'OK' : 'ERROR', colX[2], y);
+            doc.text(ont.duration_ms != null ? ont.duration_ms.toFixed(1) : '-', colX[3], y);
+            if (r.mode === 'provision' && ont.error) {
+              const errText = ont.error.length > 30 ? ont.error.substring(0, 30) + '...' : ont.error;
+              doc.text(errText, colX[4], y);
+            }
+            y += 4;
+          });
+        }
+
+        // Nombre del archivo
+        const ts = new Date().toISOString().replace(/[:.]/g, '-').substring(0, 19);
+        doc.save('olt_test_report_' + ts + '.pdf');
       }
 
       function goHome() {
@@ -945,25 +2950,8 @@
         resultError.value = '';
         errorMsg.value = '';
         eventLog.value = [];
-        progressPercent.value = 0;
-        completedOnts.value = 0;
-        errorCount.value = 0;
-        currentPort.value = null;
-        currentPhase.value = '';
-        currentPhaseNumber.value = 0;
-        statusLabel.value = 'Starting...';
-        view.value = 'config';
-      }
-
-      function newTest() {
-        results.value = null;
-        resultError.value = '';
-        view.value = 'config';
-      }
-
-      function cancelView() {
-        if (evtSource) { evtSource.close(); evtSource = null; }
-        view.value = 'config';
+        resetProgress();
+        navigate('config');
       }
 
       async function queryOnt() {
@@ -981,7 +2969,7 @@
             slot: String(ontQuery.slot),
             pon_port: String(ontQuery.pon_port),
           });
-          const resp = await fetch('/api/ont/query?' + params.toString());
+          const resp = await authFetch('/api/ont/query?' + params.toString());
           if (resp.status === 404) {
             ontQueryError.value = 'ONT not found';
             return;
@@ -1028,7 +3016,7 @@
           formData.append('snmp_retries', String(config.snmp_retries));
           formData.append('concurrency_level', String(config.concurrency_level));
           formData.append('serial_prefix', config.serial_prefix);
-          const resp = await fetch('/api/migration/step2', {
+          const resp = await authFetch('/api/migration/step2', {
             method: 'POST',
             body: formData,
           });
@@ -1050,24 +3038,956 @@
         }
       }
 
+      // --- OLT Management ---
+      const oltList = ref([]);
+      const oltEditId = ref(null);
+      const oltSaving = ref(false);
+      const oltFormError = ref('');
+      const oltFormSuccess = ref('');
+      const oltDeleteTarget = ref(null);
+      const oltDeleting = ref(false);
+      const oltForm = reactive({
+        name: '',
+        ip_address: '',
+        model: 'huawei',
+        snmp_community: 'public',
+        snmp_port: 161,
+        shelf: 0,
+        slot: 0,
+        cli_protocol: null,
+        cli_port: null,
+        cli_username: '',
+        cli_password: '',
+      });
+
+      // CLI form state for Verificación CLI view
+      const cliForm = reactive({
+        host: '',
+        olt_model: 'huawei',
+        protocol: 'telnet',
+        port: 23,
+        username: '',
+        password: '',
+        command: '',
+      });
+      const cliLoading = ref(false);
+      const cliError = ref('');
+      const cliResult = ref(null);
+      const cliCommands = ref([]);
+
+      // --- Interactive Terminal ---
+      const termConnected = ref(false);
+      const termConnecting = ref(false);
+      const termOutput = ref('');
+      const termInputText = ref('');
+      const termError = ref('');
+      const terminalRef = ref(null);
+      let termWs = null;
+
+      // CSV Import state
+      const csvFile = ref(null);
+      const csvValidating = ref(false);
+      const csvError = ref('');
+      const csvPreview = ref(null);
+      const csvImporting = ref(false);
+      const csvImportResult = ref(null);
+      const csvConfig = reactive({
+        olt_host: 'simulator',
+        olt_model: 'huawei',
+        snmp_community: 'public',
+        snmp_port: 10161,
+      });
+
+      // Fetch CLI commands when model changes
+      async function fetchCliCommands(model) {
+        try {
+          const resp = await authFetch('/api/cli/commands/' + model);
+          if (resp.ok) {
+            const data = await resp.json();
+            cliCommands.value = data.commands || [];
+          }
+        } catch (_) { cliCommands.value = []; }
+      }
+
+      // Watch olt_model changes for CLI commands
+      watch(() => cliForm.olt_model, (newModel) => {
+        fetchCliCommands(newModel);
+      }, { immediate: true });
+
+      async function executeCli() {
+        cliError.value = '';
+        cliResult.value = null;
+        if (!cliForm.host || !cliForm.command || !cliForm.username) {
+          cliError.value = 'Complete los campos obligatorios: IP, usuario y comando.';
+          return;
+        }
+        cliLoading.value = true;
+        try {
+          const resp = await authFetch('/api/cli/execute', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              protocol: cliForm.protocol,
+              host: cliForm.host,
+              port: cliForm.port,
+              username: cliForm.username,
+              password: cliForm.password,
+              command: cliForm.command,
+              olt_model: cliForm.olt_model,
+            }),
+          });
+          if (!resp.ok) {
+            const err = await resp.json().catch(() => ({}));
+            cliError.value = err.detail || 'Error al ejecutar comando (HTTP ' + resp.status + ')';
+            return;
+          }
+          cliResult.value = await resp.json();
+        } catch (e) {
+          cliError.value = 'No se pudo conectar al servidor.';
+        } finally {
+          cliLoading.value = false;
+        }
+      }
+
+      // --- Interactive Terminal ---
+      function termConnect() {
+        termError.value = '';
+        termConnecting.value = true;
+        termOutput.value = '';
+        const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const wsUrl = `${proto}//${location.host}/api/cli/terminal`;
+        termWs = new WebSocket(wsUrl);
+        termWs.onopen = () => {
+          termWs.send(JSON.stringify({
+            action: 'connect',
+            host: cliForm.host,
+            port: cliForm.port || 22,
+            username: cliForm.username,
+            password: cliForm.password,
+            olt_model: cliForm.olt_model,
+          }));
+          termConnected.value = true;
+          termConnecting.value = false;
+        };
+        termWs.onmessage = (ev) => {
+          const data = ev.data;
+          // Check if it's a JSON error
+          try {
+            const json = JSON.parse(data);
+            if (json.error) { termError.value = json.error; termDisconnect(); return; }
+          } catch (e) { /* not JSON, it's terminal output */ }
+          termOutput.value += data;
+          // Auto-scroll
+          Vue.nextTick(() => {
+            if (terminalRef.value) terminalRef.value.scrollTop = terminalRef.value.scrollHeight;
+          });
+        };
+        termWs.onclose = () => { termConnected.value = false; termConnecting.value = false; };
+        termWs.onerror = () => { termError.value = 'Error de conexión WebSocket'; termConnecting.value = false; };
+      }
+      function termDisconnect() {
+        if (termWs) {
+          try { termWs.send(JSON.stringify({ action: 'disconnect' })); } catch (e) {}
+          termWs.close();
+          termWs = null;
+        }
+        termConnected.value = false;
+      }
+      function termSend() {
+        if (termWs && termInputText.value !== undefined) {
+          termWs.send(JSON.stringify({ action: 'input', data: termInputText.value + '\n' }));
+          termInputText.value = '';
+        }
+      }
+      function termClear() { termOutput.value = ''; }
+
+      // --- CSV Import ---
+      async function validateCsv() {
+        csvError.value = '';
+        csvPreview.value = null;
+        csvImportResult.value = null;
+        if (!csvFile.value) { csvError.value = 'Selecciona un archivo CSV.'; return; }
+        csvValidating.value = true;
+        try {
+          const formData = new FormData();
+          formData.append('file', csvFile.value);
+          const resp = await authFetch('/api/csv/validate', { method: 'POST', body: formData });
+          if (!resp.ok) {
+            const err = await resp.json().catch(() => ({}));
+            csvError.value = err.detail || 'Error validando CSV (HTTP ' + resp.status + ')';
+            return;
+          }
+          csvPreview.value = await resp.json();
+        } catch (e) {
+          csvError.value = 'No se pudo conectar al servidor: ' + e.message;
+        } finally {
+          csvValidating.value = false;
+        }
+      }
+
+      async function executeCsvImport() {
+        csvError.value = '';
+        csvImportResult.value = null;
+        if (!csvFile.value) { csvError.value = 'Selecciona un archivo CSV.'; return; }
+        if (!csvConfig.olt_host.trim()) { csvError.value = 'Ingresa la IP de la OLT.'; return; }
+        csvImporting.value = true;
+        try {
+          const formData = new FormData();
+          formData.append('file', csvFile.value);
+          formData.append('olt_host', csvConfig.olt_host);
+          formData.append('olt_model', csvConfig.olt_model);
+          formData.append('snmp_community', csvConfig.snmp_community);
+          formData.append('snmp_port', String(csvConfig.snmp_port));
+          formData.append('line_profile', config.line_profile);
+          formData.append('service_profile', config.service_profile);
+          formData.append('mgmt_vlan', String(config.mgmt_vlan));
+          formData.append('hsi_vlan', String(config.hsi_vlan));
+          formData.append('snmp_timeout', String(config.snmp_timeout));
+          formData.append('snmp_retries', String(config.snmp_retries));
+          formData.append('concurrency_level', String(config.concurrency_level));
+          formData.append('serial_prefix', config.serial_prefix);
+          const resp = await authFetch('/api/csv/import', { method: 'POST', body: formData });
+          if (!resp.ok) {
+            const err = await resp.json().catch(() => ({}));
+            csvError.value = typeof err.detail === 'string' ? err.detail : (err.detail && err.detail.message) || 'Error importando CSV';
+            return;
+          }
+          csvImportResult.value = await resp.json();
+          csvPreview.value = null;
+        } catch (e) {
+          csvError.value = 'No se pudo conectar al servidor: ' + e.message;
+        } finally {
+          csvImporting.value = false;
+        }
+      }
+
+      function onSelectOltCsv(val) {
+        if (!val) return;
+        const olt = findOltById(val);
+        if (!olt) return;
+        csvConfig.olt_host = olt.ip_address;
+        csvConfig.olt_model = olt.model;
+        csvConfig.snmp_community = olt.snmp_community;
+        csvConfig.snmp_port = olt.snmp_port;
+      }
+
+      // --- Health Monitoring ---
+      const healthOltId = ref('');
+      const healthLoading = ref(false);
+      const healthError = ref('');
+      const healthData = ref(null);
+      const healthPolling = ref(false);
+      let healthPollTimer = null;
+
+      function healthColorHex(color) {
+        if (color === 'green') return '#16a34a';
+        if (color === 'yellow') return '#d97706';
+        if (color === 'red') return '#dc2626';
+        return '#94a3b8';
+      }
+
+      function healthColorVar(color) {
+        if (color === 'green') return 'var(--success)';
+        if (color === 'yellow') return 'var(--warning)';
+        if (color === 'red') return 'var(--danger)';
+        return 'var(--text-muted)';
+      }
+
+      async function fetchHealth() {
+        if (!healthOltId.value) return;
+        healthLoading.value = true;
+        healthError.value = '';
+        try {
+          const resp = await authFetch('/api/health/' + healthOltId.value);
+          if (resp.ok) {
+            healthData.value = await resp.json();
+          } else {
+            const data = await resp.json().catch(() => ({}));
+            healthError.value = data.detail || 'Error consultando salud de la OLT';
+          }
+        } catch (e) {
+          healthError.value = 'No se pudo conectar al servidor.';
+        } finally {
+          healthLoading.value = false;
+        }
+      }
+
+      function startHealthPolling() {
+        if (!healthOltId.value) return;
+        healthPolling.value = true;
+        fetchHealth();
+        healthPollTimer = setInterval(fetchHealth, 10000);
+      }
+
+      function stopHealthPolling() {
+        healthPolling.value = false;
+        if (healthPollTimer) {
+          clearInterval(healthPollTimer);
+          healthPollTimer = null;
+        }
+      }
+
+      // Stop polling when navigating away or changing OLT
+      watch(currentRoute, (newRoute) => {
+        stopHealthPolling();
+        if (newRoute === 'dashboard') fetchDashboard();
+      });
+      watch(healthOltId, () => { stopHealthPolling(); healthData.value = null; healthError.value = ''; });
+
+      async function fetchOltList() {
+        try {
+          const resp = await authFetch('/api/olts');
+          if (resp.ok) {
+            oltList.value = await resp.json();
+          }
+        } catch (_) {}
+      }
+
+      function resetOltForm() {
+        oltEditId.value = null;
+        oltFormError.value = '';
+        oltFormSuccess.value = '';
+        oltForm.name = '';
+        oltForm.ip_address = '';
+        oltForm.model = 'huawei';
+        oltForm.snmp_community = 'public';
+        oltForm.snmp_port = 161;
+        oltForm.shelf = 0;
+        oltForm.slot = 0;
+        oltForm.cli_protocol = null;
+        oltForm.cli_port = null;
+        oltForm.cli_username = '';
+        oltForm.cli_password = '';
+      }
+
+      function editOlt(olt) {
+        oltEditId.value = olt.id;
+        oltFormError.value = '';
+        oltFormSuccess.value = '';
+        oltForm.name = olt.name;
+        oltForm.ip_address = olt.ip_address;
+        oltForm.model = olt.model;
+        oltForm.snmp_community = olt.snmp_community;
+        oltForm.snmp_port = olt.snmp_port;
+        oltForm.shelf = olt.shelf;
+        oltForm.slot = olt.slot;
+        oltForm.cli_protocol = olt.cli_protocol;
+        oltForm.cli_port = olt.cli_port;
+        oltForm.cli_username = olt.cli_username || '';
+        oltForm.cli_password = olt.cli_password || '';
+        sections.oltForm = true;
+      }
+
+      async function saveOlt() {
+        oltFormError.value = '';
+        oltFormSuccess.value = '';
+        if (!oltForm.name.trim()) { oltFormError.value = 'El nombre es obligatorio.'; return; }
+        if (!oltForm.ip_address.trim()) { oltFormError.value = 'La dirección IP es obligatoria.'; return; }
+        oltSaving.value = true;
+        const body = {
+          name: oltForm.name.trim(),
+          ip_address: oltForm.ip_address.trim(),
+          model: oltForm.model,
+          snmp_community: oltForm.snmp_community,
+          snmp_port: oltForm.snmp_port,
+          shelf: oltForm.shelf,
+          slot: oltForm.slot,
+          cli_protocol: oltForm.cli_protocol || null,
+          cli_port: oltForm.cli_port || null,
+          cli_username: oltForm.cli_username || null,
+          cli_password: oltForm.cli_password || null,
+        };
+        try {
+          const url = oltEditId.value ? '/api/olts/' + oltEditId.value : '/api/olts';
+          const method = oltEditId.value ? 'PUT' : 'POST';
+          const resp = await authFetch(url, {
+            method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+          if (!resp.ok) {
+            const err = await resp.json().catch(() => ({}));
+            oltFormError.value = err.detail || 'Error al guardar OLT (HTTP ' + resp.status + ')';
+            return;
+          }
+          oltFormSuccess.value = oltEditId.value ? 'OLT actualizada correctamente.' : 'OLT creada correctamente.';
+          resetOltForm();
+          await fetchOltList();
+        } catch (e) {
+          oltFormError.value = 'No se pudo conectar al servidor.';
+        } finally {
+          oltSaving.value = false;
+        }
+      }
+
+      function confirmDeleteOlt(olt) {
+        oltDeleteTarget.value = olt;
+      }
+
+      async function deleteOlt(id) {
+        oltDeleting.value = true;
+        try {
+          const resp = await authFetch('/api/olts/' + id, { method: 'DELETE' });
+          if (!resp.ok) {
+            const err = await resp.json().catch(() => ({}));
+            oltFormError.value = err.detail || 'Error al eliminar OLT.';
+          }
+          oltDeleteTarget.value = null;
+          await fetchOltList();
+        } catch (_) {
+          oltFormError.value = 'No se pudo conectar al servidor.';
+        } finally {
+          oltDeleting.value = false;
+        }
+      }
+
+      // --- OLT Selection helpers ---
+      function findOltById(id) {
+        return oltList.value.find(o => o.id === Number(id));
+      }
+
+      function onSelectOltConfig(val) {
+        if (!val) return;
+        const olt = findOltById(val);
+        if (!olt) return;
+        config.olt_model = olt.model;
+        config.olt_host = olt.ip_address;
+        config.snmp_community = olt.snmp_community;
+        config.snmp_port = olt.snmp_port;
+        config.shelf = olt.shelf;
+        config.slot = olt.slot;
+      }
+
+      function onSelectOltQuery(val) {
+        if (!val) return;
+        const olt = findOltById(val);
+        if (!olt) return;
+        ontQuery.olt_host = olt.ip_address;
+        ontQuery.snmp_community = olt.snmp_community;
+        ontQuery.snmp_port = olt.snmp_port;
+        ontQuery.olt_model = olt.model;
+        ontQuery.shelf = olt.shelf;
+        ontQuery.slot = olt.slot;
+      }
+
+      function onSelectOltCli(val) {
+        if (!val) return;
+        const olt = findOltById(val);
+        if (!olt) return;
+        cliForm.host = olt.ip_address;
+        cliForm.olt_model = olt.model;
+        if (olt.cli_protocol) cliForm.protocol = olt.cli_protocol;
+        if (olt.cli_port) cliForm.port = olt.cli_port;
+        if (olt.cli_username) cliForm.username = olt.cli_username;
+        if (olt.cli_password) cliForm.password = olt.cli_password;
+      }
+
+      // --- Scheduler ---
+      const schedForm = reactive({
+        name: '',
+        schedule_type: 'once',
+        scheduled_at: '',
+        config: {
+          olt_model: 'huawei',
+          olt_host: 'simulator',
+          snmp_community: 'public',
+          snmp_port: 10161,
+          mode: 'provision',
+          shelf: 0,
+          slot: 0,
+          pon_ports: [0],
+          onts_per_port: 64,
+          serial_prefix: 'TEST',
+          line_profile: 'DEFAULT-LINE',
+          service_profile: 'DEFAULT-SRV',
+          mgmt_vlan: 100,
+          hsi_vlan: 200,
+          snmp_timeout: 15.0,
+          snmp_retries: 0,
+          concurrency_level: 1,
+          cpu_monitor_enabled: false,
+        },
+      });
+      const schedJobs = ref([]);
+      const schedLoading = ref(false);
+      const schedSaving = ref(false);
+      const schedError = ref('');
+      const schedSuccess = ref('');
+
+      async function fetchScheduledJobs() {
+        schedLoading.value = true;
+        try {
+          const resp = await authFetch('/api/scheduler/jobs');
+          if (resp.ok) {
+            schedJobs.value = await resp.json();
+          }
+        } catch (_) {}
+        schedLoading.value = false;
+      }
+
+      async function createScheduledJob() {
+        schedSaving.value = true;
+        schedError.value = '';
+        schedSuccess.value = '';
+        try {
+          const body = {
+            name: schedForm.name,
+            schedule_type: schedForm.schedule_type,
+            scheduled_at: new Date(schedForm.scheduled_at).toISOString(),
+            config: schedForm.config,
+          };
+          const resp = await authFetch('/api/scheduler/jobs', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+          if (!resp.ok) {
+            const err = await resp.json().catch(() => ({}));
+            schedError.value = err.detail || 'Error al crear job (HTTP ' + resp.status + ')';
+            return;
+          }
+          schedSuccess.value = 'Ejecución programada creada correctamente.';
+          schedForm.name = '';
+          schedForm.scheduled_at = '';
+          await fetchScheduledJobs();
+        } catch (e) {
+          schedError.value = 'No se pudo conectar al servidor.';
+        } finally {
+          schedSaving.value = false;
+        }
+      }
+
+      async function cancelScheduledJob(jobId) {
+        try {
+          const resp = await authFetch('/api/scheduler/jobs/' + jobId, { method: 'DELETE' });
+          if (!resp.ok) {
+            const err = await resp.json().catch(() => ({}));
+            schedError.value = err.detail || 'Error al cancelar job.';
+          }
+          await fetchScheduledJobs();
+        } catch (_) {
+          schedError.value = 'No se pudo conectar al servidor.';
+        }
+      }
+
+      function onSelectOltSched(val) {
+        if (!val) return;
+        const olt = findOltById(val);
+        if (!olt) return;
+        schedForm.config.olt_model = olt.model;
+        schedForm.config.olt_host = olt.ip_address;
+        schedForm.config.snmp_community = olt.snmp_community;
+        schedForm.config.snmp_port = olt.snmp_port;
+        schedForm.config.shelf = olt.shelf;
+        schedForm.config.slot = olt.slot;
+      }
+
+      function formatScheduledAt(iso) {
+        if (!iso) return '—';
+        try {
+          const d = new Date(iso);
+          return d.toLocaleString();
+        } catch (_) { return iso; }
+      }
+
+      function schedStatusColor(status) {
+        const colors = { pending: 'var(--warning)', running: 'var(--primary)', completed: 'var(--success)', failed: 'var(--danger)', missed: 'var(--text-muted)' };
+        return colors[status] || 'var(--text)';
+      }
+
+      function schedStatusLabel(status) {
+        const labels = { pending: '⏳ Pendiente', running: '▶ En ejecución', completed: '✅ Completada', failed: '❌ Fallida', missed: '⚠️ Perdida' };
+        return labels[status] || status;
+      }
+
+      // --- Dashboard ---
+      const dashFilter = reactive({ olt_model: '', mode: '', date_from: '', date_to: '' });
+      const dashHistory = ref([]);
+      const dashChartData = ref(null);
+      const dashLoading = ref(false);
+      const dashError = ref('');
+      const dashDetail = ref(null);
+      const dashDetailId = ref(null);
+      const lineChartCanvas = ref(null);
+      const barChartCanvas = ref(null);
+      let lineChartInstance = null;
+      let barChartInstance = null;
+
+      function clearDashFilters() {
+        dashFilter.olt_model = '';
+        dashFilter.mode = '';
+        dashFilter.date_from = '';
+        dashFilter.date_to = '';
+        fetchDashboard();
+      }
+
+      async function fetchDashboard() {
+        dashLoading.value = true;
+        dashError.value = '';
+        try {
+          // Fetch filtered history list
+          const params = new URLSearchParams();
+          if (dashFilter.olt_model) params.set('olt_model', dashFilter.olt_model);
+          if (dashFilter.mode) params.set('mode', dashFilter.mode);
+          if (dashFilter.date_from) params.set('date_from', dashFilter.date_from);
+          if (dashFilter.date_to) params.set('date_to', dashFilter.date_to);
+          const histResp = await authFetch('/api/history?' + params.toString());
+          if (histResp.ok) {
+            dashHistory.value = await histResp.json();
+          } else {
+            dashError.value = 'Error cargando historial.';
+          }
+          // Fetch chart data (últimas 50)
+          const chartResp = await authFetch('/api/history/chart-data');
+          if (chartResp.ok) {
+            dashChartData.value = await chartResp.json();
+            nextTick(() => renderCharts());
+          }
+        } catch (e) {
+          dashError.value = 'No se pudo conectar al servidor.';
+        } finally {
+          dashLoading.value = false;
+        }
+      }
+
+      function renderCharts() {
+        if (!dashChartData.value) return;
+        const data = dashChartData.value;
+        const labels = data.labels.map(ts => {
+          try { return new Date(ts).toLocaleDateString(); } catch (_) { return ts; }
+        });
+        const isDark = darkMode.value;
+        const gridColor = isDark ? 'rgba(148,163,184,0.15)' : 'rgba(0,0,0,0.08)';
+        const textColor = isDark ? '#94a3b8' : '#64748b';
+
+        // Destroy previous instances
+        if (lineChartInstance) { lineChartInstance.destroy(); lineChartInstance = null; }
+        if (barChartInstance) { barChartInstance.destroy(); barChartInstance = null; }
+
+        // Line chart — avg_ont_time_ms
+        const lineEl = lineChartCanvas.value;
+        if (lineEl) {
+          lineChartInstance = new Chart(lineEl, {
+            type: 'line',
+            data: {
+              labels,
+              datasets: [{
+                label: 'Avg ONT Time (ms)',
+                data: data.datasets.avg_ont_time_ms,
+                borderColor: '#3b82f6',
+                backgroundColor: 'rgba(59,130,246,0.1)',
+                fill: true,
+                tension: 0.3,
+                pointRadius: 3,
+                pointHoverRadius: 6,
+              }],
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { labels: { color: textColor } } },
+              scales: {
+                x: { ticks: { color: textColor }, grid: { color: gridColor } },
+                y: { ticks: { color: textColor }, grid: { color: gridColor }, beginAtZero: true },
+              },
+            },
+          });
+        }
+
+        // Bar chart — success/error
+        const barEl = barChartCanvas.value;
+        if (barEl) {
+          barChartInstance = new Chart(barEl, {
+            type: 'bar',
+            data: {
+              labels,
+              datasets: [
+                {
+                  label: 'Éxitos',
+                  data: data.datasets.success_count,
+                  backgroundColor: 'rgba(22,163,74,0.7)',
+                  borderColor: '#16a34a',
+                  borderWidth: 1,
+                },
+                {
+                  label: 'Errores',
+                  data: data.datasets.error_count,
+                  backgroundColor: 'rgba(220,38,38,0.7)',
+                  borderColor: '#dc2626',
+                  borderWidth: 1,
+                },
+              ],
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { labels: { color: textColor } } },
+              scales: {
+                x: { ticks: { color: textColor }, grid: { color: gridColor } },
+                y: { ticks: { color: textColor }, grid: { color: gridColor }, beginAtZero: true },
+              },
+            },
+          });
+        }
+      }
+
+      async function showHistoryDetail(id) {
+        dashDetailId.value = id;
+        dashDetail.value = null;
+        try {
+          const resp = await authFetch('/api/history/' + id);
+          if (resp.ok) {
+            dashDetail.value = await resp.json();
+          } else {
+            dashError.value = 'Error cargando detalle de ejecución.';
+          }
+        } catch (_) {
+          dashError.value = 'No se pudo conectar al servidor.';
+        }
+      }
+
+      // --- Alarm count polling ---
+      async function fetchAlarmCount() {
+        try {
+          const resp = await authFetch('/api/alarms/count');
+          if (resp.ok) {
+            const data = await resp.json();
+            unreadAlarmCount.value = data.count || 0;
+          }
+        } catch (_) {}
+      }
+
+      async function fetchAlarms() {
+        alarmLoading.value = true;
+        try {
+          const qs = alarmFilterUnread.value ? '?unread=true' : '';
+          const resp = await authFetch('/api/alarms' + qs);
+          if (resp.ok) {
+            alarmList.value = await resp.json();
+          }
+        } catch (_) {}
+        alarmLoading.value = false;
+      }
+
+      async function markAlarmRead(alarm) {
+        if (alarm.read) return;
+        try {
+          const resp = await authFetch('/api/alarms/' + alarm.id + '/read', { method: 'PUT' });
+          if (resp.ok) {
+            alarm.read = true;
+            if (unreadAlarmCount.value > 0) unreadAlarmCount.value--;
+          }
+        } catch (_) {}
+      }
+
+      async function markAllAlarmsRead() {
+        const unread = alarmList.value.filter(a => !a.read);
+        for (const alarm of unread) {
+          await markAlarmRead(alarm);
+        }
+      }
+
+      let alarmInterval = null;
+
+      // --- Multi-OLT ---
+      const multiOltSelected = ref([]);
+      const multiOltRunning = ref(false);
+      const multiOltError = ref('');
+      const multiOltStatus = ref({});
+      const multiOltAllDone = ref(false);
+      let multiOltPollTimer = null;
+
+      // Multi-OLT dedicated config
+      const multiOltMode = ref('provision');
+      const multiOltPonPorts = ref('0');
+      const multiOltOntsPerPort = ref(64);
+      const multiOltSerialPrefix = ref('TEST');
+      const multiOltConcurrency = ref(1);
+      const multiOltSnmpTimeout = ref(15.0);
+
+      const multiOltCompletedCount = computed(() => {
+        return Object.values(multiOltStatus.value).filter(o => o.summary).length;
+      });
+
+      const multiOltHasMigration = computed(() => {
+        return Object.values(multiOltStatus.value).some(o => o.summary && o.summary.migration_window_time_s != null);
+      });
+
+      function multiOltStatusLabel(status) {
+        const labels = { pending: '⏳ Pendiente', running: '▶ Ejecutando', completed: '✅ Completada', failed: '❌ Fallida' };
+        return labels[status] || status;
+      }
+
+      async function startMultiOltTest() {
+        multiOltError.value = '';
+        multiOltStatus.value = {};
+        multiOltAllDone.value = false;
+        if (multiOltSelected.value.length < 2) {
+          multiOltError.value = 'Selecciona al menos 2 OLTs.';
+          return;
+        }
+        multiOltRunning.value = true;
+        try {
+          const ports = multiOltPonPorts.value
+            .split(',')
+            .map(s => parseInt(s.trim(), 10))
+            .filter(n => !isNaN(n));
+          if (ports.length === 0) {
+            multiOltError.value = 'Configura al menos un PON port.';
+            multiOltRunning.value = false;
+            return;
+          }
+          const body = {
+            olt_ids: multiOltSelected.value,
+            config: {
+              olt_model: 'huawei',
+              mode: multiOltMode.value,
+              olt_host: 'multi',
+              snmp_community: 'public',
+              snmp_port: 161,
+              shelf: 0,
+              slot: 0,
+              pon_ports: ports,
+              onts_per_port: multiOltOntsPerPort.value,
+              serial_prefix: multiOltSerialPrefix.value,
+              line_profile: 'DEFAULT-LINE',
+              service_profile: 'DEFAULT-SRV',
+              mgmt_vlan: 100,
+              hsi_vlan: 200,
+              snmp_timeout: multiOltSnmpTimeout.value,
+              snmp_retries: 0,
+              concurrency_level: multiOltConcurrency.value,
+              cpu_monitor_enabled: false,
+            },
+          };
+          const resp = await authFetch('/api/test/multi', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+          if (!resp.ok) {
+            const err = await resp.json().catch(() => ({}));
+            multiOltError.value = err.detail || 'Error al iniciar prueba multi-OLT (HTTP ' + resp.status + ')';
+            multiOltRunning.value = false;
+            return;
+          }
+          // Start polling for status
+          pollMultiOltStatus();
+          multiOltPollTimer = setInterval(pollMultiOltStatus, 2000);
+        } catch (e) {
+          multiOltError.value = 'No se pudo conectar al servidor: ' + e.message;
+          multiOltRunning.value = false;
+        }
+      }
+
+      async function pollMultiOltStatus() {
+        try {
+          const resp = await authFetch('/api/test/multi/status');
+          if (!resp.ok) return;
+          const data = await resp.json();
+          multiOltStatus.value = data.olts || {};
+          multiOltRunning.value = data.running;
+          multiOltAllDone.value = data.all_done;
+          if (data.all_done) {
+            multiOltRunning.value = false;
+            if (multiOltPollTimer) {
+              clearInterval(multiOltPollTimer);
+              multiOltPollTimer = null;
+            }
+          }
+        } catch (_) {}
+      }
+
+      // Stop multi-OLT polling when navigating away
+      watch(currentRoute, () => {
+        // Don't stop polling — let it continue in background
+      });
+
+      // --- Lifecycle ---
+      onMounted(() => {
+        currentRoute.value = getRouteFromHash();
+        window.addEventListener('hashchange', onHashChange);
+        fetchOltList();
+        fetchAlarmCount();
+        fetchScheduledJobs();
+        alarmInterval = setInterval(fetchAlarmCount, 30000);
+      });
+
       onBeforeUnmount(() => {
+        window.removeEventListener('hashchange', onHashChange);
         if (evtSource) evtSource.close();
+        if (alarmInterval) clearInterval(alarmInterval);
+        if (authCheckInterval) clearInterval(authCheckInterval);
+        if (healthPollTimer) clearInterval(healthPollTimer);
+        if (multiOltPollTimer) clearInterval(multiOltPollTimer);
+        if (lineChartInstance) lineChartInstance.destroy();
+        if (barChartInstance) barChartInstance.destroy();
       });
 
       return {
-        view, running, errorMsg, config, ponPortsStr,
+        // Auth
+        authenticated, loginUsername, loginPassword, loginError, loginLoading,
+        doLogin, doLogout,
+        // Dark Mode
+        darkMode, toggleDarkMode,
+        // Navigation
+        navItems, currentRoute, sidebarOpen, unreadAlarmCount, navigate,
+        // Alarm panel
+        alarmList, alarmFilterUnread, alarmLoading, fetchAlarms, markAlarmRead, markAllAlarmsRead,
+        // Collapsible sections
+        sections,
+        // State
+        running, errorMsg, config, ponPortsStr,
         progressPercent, completedOnts, errorCount, currentPort,
         currentPhase, currentPhaseNumber, currentPhaseLabel, statusLabel,
-        eventLog, eventLogEl: eventLogEl,
+        eventLog, eventLogEl,
+        snmpLog, snmpLogPaused, snmpLogEl, toggleSnmpLogPause, copySnmpLog,
         results, resultError, resultsTab,
         ontQuery, ontQueryResult, ontQueryError, ontQueryLoading, queryOnt,
         migrationStep, step2CsvFile, step2Loading, step2Result, step2Error, startStep2,
-        startTest, exportCsv, newTest, goHome, cancelView, formatTime,
+        startTest, exportCsv, exportPDF, goHome, formatTime,
+        // OLT Management
+        oltList, oltEditId, oltSaving, oltFormError, oltFormSuccess,
+        oltDeleteTarget, oltDeleting, oltForm,
+        saveOlt, editOlt, resetOltForm, confirmDeleteOlt, deleteOlt,
+        // OLT Selection
+        onSelectOltConfig, onSelectOltQuery, onSelectOltCli,
+        // CLI form
+        cliForm, cliLoading, cliError, cliResult, cliCommands, executeCli,
+        // Interactive Terminal
+        termConnected, termConnecting, termOutput, termInputText, termError, terminalRef,
+        termConnect, termDisconnect, termSend, termClear,
+        // CSV Import
+        csvFile, csvValidating, csvError, csvPreview, csvImporting, csvImportResult,
+        csvConfig, validateCsv, executeCsvImport, onSelectOltCsv,
+        // Health Monitoring
+        healthOltId, healthLoading, healthError, healthData, healthPolling,
+        fetchHealth, startHealthPolling, stopHealthPolling,
+        healthColorHex, healthColorVar,
+        // Dashboard
+        dashFilter, dashHistory, dashChartData, dashLoading, dashError,
+        dashDetail, dashDetailId, lineChartCanvas, barChartCanvas,
+        fetchDashboard, clearDashFilters, showHistoryDetail,
+        // Scheduler
+        schedForm, schedJobs, schedLoading, schedSaving, schedError, schedSuccess,
+        fetchScheduledJobs, createScheduledJob, cancelScheduledJob,
+        onSelectOltSched, formatScheduledAt, schedStatusColor, schedStatusLabel,
+        // Multi-OLT
+        multiOltSelected, multiOltRunning, multiOltError, multiOltStatus,
+        multiOltAllDone, multiOltCompletedCount, multiOltHasMigration,
+        multiOltStatusLabel, startMultiOltTest,
+        multiOltMode, multiOltPonPorts, multiOltOntsPerPort,
+        multiOltSerialPrefix, multiOltConcurrency, multiOltSnmpTimeout,
       };
     },
-    // Template ref binding
     mounted() {
       this.$refs.eventLog && (this.eventLogEl = this.$refs.eventLog);
+      this.$refs.snmpLogEl && (this.snmpLogEl = this.$refs.snmpLogEl);
+    },
+    updated() {
+      if (this.$refs.snmpLogEl && !this.snmpLogEl) {
+        this.snmpLogEl = this.$refs.snmpLogEl;
+      }
     },
   }).mount('#app');
   </script>

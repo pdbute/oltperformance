@@ -53,12 +53,15 @@ srv_port_id = st.integers(min_value=1, max_value=255)
 @settings(max_examples=100)
 @given(shelf=hw_shelf, slot=hw_slot, port=hw_port)
 def test_huawei_if_index_matches_formula(shelf: int, slot: int, port: int) -> None:
-    """huawei_if_index must match the standard shelf/slot/port formula.
+    """huawei_if_index must match the MA5800 GPON ifIndex formula.
+
+    Format: 0xFA00 + byte(slot*32 + port) + 0x00
 
     **Validates: Requirement 3.4**
     """
     result = huawei_if_index(shelf, slot, port)
-    expected = int(f"11{shelf:02x}{slot:02x}{port:02x}", 16)
+    slot_port_byte = slot * 32 + port
+    expected = (0xFA << 24) | (shelf << 16) | (slot_port_byte << 8)
     assert result == expected, (
         f"huawei_if_index({shelf}, {slot}, {port}) = {result}, expected {expected}"
     )

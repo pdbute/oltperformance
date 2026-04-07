@@ -1,0 +1,4 @@
+# file: /Users/pablo/Documents/Repositorios/oltperformance/olt_perf_tester/web/scheduler_routes.py
+# hypothesis_version: 6.151.10
+
+[201, 404, 422, 503, '/api/scheduler', '/jobs', '/jobs/{job_id}', 'Programador', 'config', 'created_at', 'daily', 'detail', 'id', 'last_run_at', 'name', 'once', 'pending', 'result_id', 'schedule_type', 'scheduled_at', 'status', 'weekly']

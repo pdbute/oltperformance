@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import datetime
 import logging
 import time
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from pysnmp.hlapi.v1arch import (
     Integer,
@@ -17,6 +18,9 @@ from pysnmp.hlapi.v1arch import (
     Slim,
     Unsigned32,
 )
+
+if TYPE_CHECKING:
+    from olt_perf_tester.events import EventEmitter
 
 
 logger = logging.getLogger("olt_perf_tester")
@@ -85,25 +89,14 @@ def _run_async(coro: Any) -> Any:
     """Run an async coroutine from synchronous code.
 
     pysnmp 7.x Slim methods are async. This helper bridges sync→async
-    safely, even when called from threads that may already have an event
-    loop running in another thread.
+    safely. Always creates a fresh event loop to avoid conflicts with
+    any running loop (e.g. uvicorn's loop when called via asyncio.to_thread).
     """
+    new_loop = asyncio.new_event_loop()
     try:
-        loop = asyncio.get_running_loop()
-    except RuntimeError:
-        loop = None
-
-    if loop is not None and loop.is_running():
-        # We're inside a running event loop (e.g. called from a thread
-        # spawned while an asyncio loop runs in the main thread).
-        # Create a brand-new loop in this thread.
-        new_loop = asyncio.new_event_loop()
-        try:
-            return new_loop.run_until_complete(coro)
-        finally:
-            new_loop.close()
-    else:
-        return asyncio.run(coro)
+        return new_loop.run_until_complete(coro)
+    finally:
+        new_loop.close()
 
 
 class SNMPClient:
@@ -124,6 +117,7 @@ class SNMPClient:
         timeout: float,
         retries: int = 0,
         retry_interval: float = 1.0,
+        event_emitter: EventEmitter | None = None,
     ) -> None:
         # Resolve hostname to IP address so pysnmp doesn't need async DNS
         import socket
@@ -137,6 +131,7 @@ class SNMPClient:
         self._timeout = timeout
         self._retries = retries
         self._retry_interval = retry_interval
+        self._event_emitter = event_emitter
 
     def set(self, oid_values: list[tuple[str, Any, str]]) -> SNMPResponse:
         """Ejecuta SNMP SET atómico con múltiples OID-valor.
@@ -181,6 +176,22 @@ class SNMPClient:
         var_binds = [ObjectType(ObjectIdentity(oid)) for oid in oids]
 
         return self._execute_with_retries("GET", var_binds, oids, [])
+
+    def get_next(self, oids: list[str]) -> SNMPResponse:
+        """Ejecuta SNMP GETNEXT para una lista de OIDs.
+
+        Retorna el siguiente OID/valor en el árbol MIB para cada OID dado.
+        Útil para consultar la primera instancia de OIDs de tabla.
+
+        Args:
+            oids: Lista de OID strings base.
+
+        Returns:
+            SNMPResponse con el resultado de la operación.
+        """
+        var_binds = [ObjectType(ObjectIdentity(oid)) for oid in oids]
+
+        return self._execute_with_retries("GETNEXT", var_binds, oids, [])
 
     def _execute_with_retries(
         self,
@@ -267,6 +278,15 @@ class SNMPClient:
                             timeout=timeout_int,
                             retries=0,
                         )
+                    elif operation == "GETNEXT":
+                        return await slim.next(
+                            self._community,
+                            self._host,
+                            self._port,
+                            *var_binds,
+                            timeout=timeout_int,
+                            retries=0,
+                        )
                     else:
                         return await slim.get(
                             self._community,
@@ -296,15 +316,27 @@ class SNMPClient:
             )
 
             if "timeout" in error_msg.lower() or "timed out" in error_msg.lower():
-                raise SNMPTimeoutError(
+                snmp_exc = SNMPTimeoutError(
                     f"SNMP {operation} timeout after {self._timeout}s "
                     f"to {self._host}:{self._port}: {error_msg}"
-                ) from exc
+                )
+                self._emit_snmp_event(
+                    operation, oid_list, value_list,
+                    success=False, error_code="timeout",
+                    error_message=str(snmp_exc), duration_ms=elapsed_ms,
+                )
+                raise snmp_exc from exc
 
-            raise SNMPConnectionError(
+            snmp_exc_conn = SNMPConnectionError(
                 f"SNMP {operation} connection failed "
                 f"to {self._host}:{self._port}: {error_msg}"
-            ) from exc
+            )
+            self._emit_snmp_event(
+                operation, oid_list, value_list,
+                success=False, error_code="connectionFailed",
+                error_message=str(snmp_exc_conn), duration_ms=elapsed_ms,
+            )
+            raise snmp_exc_conn from exc
 
         elapsed_ms = (time.perf_counter() - start) * 1000
 
@@ -322,15 +354,27 @@ class SNMPClient:
             )
 
             if "timeout" in error_msg.lower() or "timed out" in error_msg.lower():
-                raise SNMPTimeoutError(
+                snmp_exc_to = SNMPTimeoutError(
                     f"SNMP {operation} timeout after {self._timeout}s "
                     f"to {self._host}:{self._port}: {error_msg}"
                 )
+                self._emit_snmp_event(
+                    operation, oid_list, value_list,
+                    success=False, error_code="timeout",
+                    error_message=str(snmp_exc_to), duration_ms=elapsed_ms,
+                )
+                raise snmp_exc_to
 
-            raise SNMPConnectionError(
+            snmp_exc_conn2 = SNMPConnectionError(
                 f"SNMP {operation} connection failed "
                 f"to {self._host}:{self._port}: {error_msg}"
             )
+            self._emit_snmp_event(
+                operation, oid_list, value_list,
+                success=False, error_code="connectionFailed",
+                error_message=str(snmp_exc_conn2), duration_ms=elapsed_ms,
+            )
+            raise snmp_exc_conn2
 
         # Check for error status (SNMP-level errors from the OLT)
         if error_status:
@@ -349,11 +393,17 @@ class SNMPClient:
                 elapsed_ms,
             )
 
-            raise SNMPOLTError(
+            snmp_exc_olt = SNMPOLTError(
                 f"SNMP {operation} OLT error: {error_code_str} "
                 f"at index {error_idx} (OID: {oid_affected})",
                 error_code=error_code_str,
             )
+            self._emit_snmp_event(
+                operation, oid_list, value_list,
+                success=False, error_code=error_code_str,
+                error_message=str(snmp_exc_olt), duration_ms=elapsed_ms,
+            )
+            raise snmp_exc_olt
 
         # Success — parse response var binds
         response_binds: list[tuple[str, Any]] = []
@@ -376,8 +426,49 @@ class SNMPClient:
             elapsed_ms,
         )
 
+        # Emit success event for each OID
+        self._emit_snmp_event(
+            operation, response_oids,
+            value_list if operation == "SET" else [str(v) for v in response_values],
+            success=True, error_code=None,
+            error_message=None, duration_ms=elapsed_ms,
+        )
+
         return SNMPResponse(
             success=True,
             var_binds=response_binds,
             duration_ms=elapsed_ms,
         )
+
+    def _emit_snmp_event(
+        self,
+        operation: str,
+        oid_list: list[str],
+        value_list: list[Any],
+        *,
+        success: bool,
+        error_code: str | None,
+        error_message: str | None,
+        duration_ms: float,
+    ) -> None:
+        """Emit snmp_operation events via the EventEmitter if available."""
+        if self._event_emitter is None:
+            return
+
+        timestamp = datetime.datetime.now(datetime.timezone.utc).strftime(
+            "%Y-%m-%dT%H:%M:%S.%f"
+        )[:-3] + "Z"
+
+        # Emit one event per OID in the operation
+        for i, oid in enumerate(oid_list):
+            value = value_list[i] if i < len(value_list) else None
+            self._event_emitter.emit("snmp_operation", {
+                "timestamp": timestamp,
+                "operation": operation,
+                "oid": oid,
+                "value": str(value) if value is not None else None,
+                "success": success,
+                "error_code": error_code,
+                "error_message": error_message,
+                "duration_ms": round(duration_ms, 2),
+            })

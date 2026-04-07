@@ -1,0 +1,306 @@
+kind: ConfigMap
+apiVersion: v1
+metadata:
+  name: kong-apigw-config
+  namespace: infraco-dev
+  uid: f0a1fd94-9f96-4df7-b710-80c62095686d
+  resourceVersion: '494714574'
+  creationTimestamp: '2024-03-08T13:20:03Z'
+  managedFields:
+    - manager: Mozilla
+      operation: Update
+      apiVersion: v1
+      time: '2025-06-23T18:17:59Z'
+      fieldsType: FieldsV1
+      fieldsV1:
+        'f:data':
+          .: {}
+          'f:kong.yml': {}
+        'f:immutable': {}
+immutable: false
+data:
+  kong.yml: |
+    _format_version: '1.1'
+
+    plugins:
+    - name: response-transformer
+      config:
+        add:
+          headers:
+          - X-Frame-Options:SAMEORIGIN
+    - name: request-transformer
+      route: rt-hc
+      config:
+        replace:
+          uri: /health
+
+    - name: request-transformer
+      route: rt-im-tma
+      config:
+        replace:
+            uri: "/auth/realms/main/protocol/openid-connect/token"
+
+    - name: request-transformer
+      route: rt-im-teco
+      config:
+        replace:
+            uri: "/auth/realms/main/protocol/openid-connect/token"
+
+
+    - name: file-log
+      config:
+        path: /dev/stdout
+        custom_fields_by_lua:
+          original_request_url: >
+            string.format("%s://%s%s",
+              kong.request.get_scheme(),
+              kong.request.get_header("host"),
+              kong.request.get_path_with_query())
+          upstream_request_url: >
+            string.format("%s://%s%s",
+              kong.router.get_service() and kong.router.get_service().protocol or "unknown",
+              kong.router.get_service() and kong.router.get_service().host or "unknown",
+              kong.request.get_path_with_query())
+
+
+
+          
+    upstreams:
+    - name: upstream-nbi-unet
+    - name: upstream-nbi-teco
+    - name: upstream-nbi-teco-tma
+    - name: upstream-rsm
+    - name: upstream-fdm
+    - name: upstream-rim
+    - name: upstream-im
+    - name: upstream-hc
+
+    services:
+    - name: svc-nbi-unet
+      protocol: http
+      host: upstream-nbi-unet
+      port: 1084
+      path: /
+      plugins:
+      - name: request-transformer
+        config:
+          add:
+            headers:
+            - Authorization:Basic c3RlY2hzOnN0ZWNocw==
+    - name: svc-nbi-teco-tma
+      protocol: http
+      host: upstream-nbi-teco-tma
+      port: 1084
+      path: /
+      plugins:
+      - name: jwt
+        config:
+          claims_to_verify:
+            - exp
+    - name: svc-nbi-teco
+      protocol: http
+      host: upstream-nbi-teco
+      port: 1084
+      path: /
+      plugins:
+      - name: jwt
+        config:
+          claims_to_verify:
+            - exp
+    - name: svc-rsm
+      protocol: http
+      host: upstream-rsm
+      port: 1089
+      path: /
+      plugins:
+      - name: request-transformer
+        config:
+          add:
+            headers:
+            - Authorization:Basic c3RlY2hzOnN0ZWNocw==
+    - name: svc-fdm
+      protocol: http
+      host: upstream-fdm
+      port: 1087
+      path: /
+      plugins:
+      - name: request-transformer
+        config:
+          add:
+            headers:
+            - Authorization:Basic c3RlY2hzOnN0ZWNocw==
+    - name: svc-rim
+      protocol: http
+      host: upstream-rim
+      port: 1088
+      path: /
+      plugins:
+      - name: request-transformer
+        config:
+          add:
+            headers:
+            - Authorization:Basic c3RlY2hzOnN0ZWNocw==
+    - name: svc-im
+      protocol: http
+      host: upstream-im
+      port: 8080
+      path: /
+    - name: svc-hc
+      protocol: http
+      host: upstream-hc
+      port: 1084
+      path: /
+
+    targets:
+    - upstream: upstream-nbi-unet
+      target: nbi-unet:1084
+    - upstream: upstream-nbi-teco
+      target: nbi-teco:1084
+    - upstream: upstream-nbi-teco-tma
+      target: nbi-teco-tma:1084
+    - upstream: upstream-rsm
+      target: rsm-api:1089
+    - upstream: upstream-fdm
+      target: fdm-api:1087
+    - upstream: upstream-im
+      target: im23-app:8080
+    - upstream: upstream-rim
+      target: rim-api:1088
+    - upstream: upstream-hc
+      target: healthchecker:1084
+
+    routes:
+    - name: rt-hc
+      service: svc-hc
+      hosts: ["localhost", "127.0.0.1", "apigw-dev.apps.ocp4-htr.cloudteco.com.ar", "kong-apigw", "unetdinfraco.telecom.com.ar"]
+      paths:
+      - /provisioning-services/api/health
+      strip_path: false
+    - name: rt-nbi-unet
+      service: svc-nbi-unet
+      hosts: ["localhost", "127.0.0.1", "apigw-dev.apps.ocp4-htr.cloudteco.com.ar", "kong-apigw", "unetdinfraco.telecom.com.ar"]
+      paths:
+      - /provisioning-services/api/
+      strip_path: false
+      plugins:
+      - name: basic-auth
+        config:
+          hide_credentials: true
+      - name: acl
+        config:
+          allow:
+          - group1
+    - name: rt-nbi-teco-tma
+      service: svc-nbi-teco-tma
+      hosts: ["localhost", "127.0.0.1", "apigw-dev.apps.ocp4-htr.cloudteco.com.ar", "kong-apigw", "tmadinfraco.telecom.com.ar", "tecodinfraco.telecom.com.ar"]
+      paths:
+      - /telecomtma/nbi/
+      strip_path: false
+      plugins:
+        - name: jwt
+          config:
+            claims_to_verify:
+              - exp
+    - name: rt-nbi-teco-health
+      service: svc-nbi-teco
+      hosts: ["localhost", "127.0.0.1", "apigw-dev.apps.ocp4-htr.cloudteco.com.ar", "kong-apigw", "tecodinfraco.telecom.com.ar"]
+      paths:
+      - /telecom/nbi/health
+      strip_path: false    
+    - name: rt-nbi-teco
+      service: svc-nbi-teco
+      hosts: ["localhost", "127.0.0.1", "apigw-dev.apps.ocp4-htr.cloudteco.com.ar", "kong-apigw", "tecodinfraco.telecom.com.ar"]
+      paths:
+      - /telecom/nbi/
+      strip_path: false
+      plugins:
+        - name: jwt
+          config:
+            claims_to_verify:
+              - exp
+    - name: rt-rsm
+      service: svc-rsm
+      hosts: ["localhost", "127.0.0.1","apigw-dev.apps.ocp4-htr.cloudteco.com.ar"]
+      paths:
+      - /rsm
+      strip_path: false
+      plugins:
+      - name: basic-auth
+        config:
+          hide_credentials: true
+      - name: acl
+        config:
+          allow:
+          - group1
+    - name: rt-fdm
+      service: svc-fdm
+      hosts: ["localhost", "127.0.0.1", "apigw-dev.apps.ocp4-htr.cloudteco.com.ar"]
+      paths:
+      - /fdm
+      strip_path: false
+      plugins:
+      - name: basic-auth
+        config:
+          hide_credentials: true
+      - name: acl
+        config:
+          allow:
+          - group1
+    - name: rt-rim
+      service: svc-rim
+      hosts: ["localhost", "127.0.0.1", "apigw-dev.apps.ocp4-htr.cloudteco.com.ar"]
+      paths:
+      - /rim
+      strip_path: false
+      plugins:
+      - name: basic-auth
+        config:
+          hide_credentials: true
+      - name: acl
+        config:
+          allow:
+          - group1
+    - name: rt-im
+      service: svc-im
+      hosts: ["localhost", "127.0.0.1", "apigw-dev.apps.ocp4-htr.cloudteco.com.ar", "kong-apigw", "unetdinfraco.telecom.com.ar", "tecodinfraco.telecom.com.ar","tmadinfraco.telecom.com.ar"]
+      paths:
+        - /auth/realms/main/protocol/openid-connect/token
+      strip_path: false
+
+    - name: rt-im-teco
+      service: svc-im
+      hosts: ["localhost", "127.0.0.1", "apigw-dev.apps.ocp4-htr.cloudteco.com.ar", "kong-apigw", "unetdinfraco.telecom.com.ar", "tecodinfraco.telecom.com.ar","tmadinfraco.telecom.com.ar"]
+      paths:
+        - /telecom/auth/realms/main/protocol/openid-connect/token
+      strip_path: false
+
+    - name: rt-im-tma
+      service: svc-im
+      hosts: ["localhost", "127.0.0.1", "apigw-dev.apps.ocp4-htr.cloudteco.com.ar", "kong-apigw", "unetdinfraco.telecom.com.ar", "tecodinfraco.telecom.com.ar","tmadinfraco.telecom.com.ar"]
+      paths:
+        - /telecomtma/auth/realms/main/protocol/openid-connect/token
+      strip_path: false
+
+    consumers:
+    - username: stechs
+      basicauth_credentials:
+      - username: stechs
+        password: KoVJtWNGKU
+    - username: telecom
+      basicauth_credentials:
+      - username: telecom
+        password: O9EN3W0Nsg
+    - username: kong_api_ocp
+      jwt_secrets:
+        - key: "https://im23-dev.apps.ocp4-htr.cloudteco.com.ar/auth/realms/main"
+          algorithm: RS256
+          rsa_public_key: |
+            -----BEGIN PUBLIC KEY-----
+            MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqlIxmmwYMMimJDVA1Fz/MaTqD60efUk6SFCP6J+nWLkeoy620pozlCVCEEYv57EmwtpWfx2TLG2iV0vOdbpoNLAjBKMKDMbaf1wGSFHc+pVAb8ru0juUjefpHV/Xe1x3Uf0eOg1RzTUgHvt+d6gJW8db73RVk1cv+JDBVOsKrFfszJgxRrtG+2qU7chMuGzudW4OaQQ0kEXLZ+hKaxwKZ+GhCts5eHObArQneI5ewEAOLTHzlfjFlI4FGg9JB4yOhbVFk4+sRn4FMvuf67uJh8eVR5P+OHm7b7xqdD2RJxpvEZ2S4DjD/Zutk+mPMMI1oc4BLAJsft4I9UAh2tzXBwIDAQAB
+            -----END PUBLIC KEY-----
+
+    acls:
+    - consumer: stechs
+      group: group1
+    - consumer: telecom
+      group: group1

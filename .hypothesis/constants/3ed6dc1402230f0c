@@ -1,0 +1,4 @@
+# file: /Users/pablo/Documents/Repositorios/oltperformance/olt_perf_tester/engines/snmp_client.py
+# hypothesis_version: 6.151.9
+
+[0.0, 1.0, 1000, '%Y-%m-%dT%H:%M:%S', '%Y-%m-%dT%H:%M:%S.%f', 'GET', 'SET', 'Z', 'connectionFailed', 'duration_ms', 'error_code', 'error_message', 'integer', 'integer32', 'octet_string', 'octetstring', 'oid', 'olt_perf_tester', 'operation', 'snmp_operation', 'string', 'success', 'timed out', 'timeout', 'timestamp', 'unsigned32', 'value']

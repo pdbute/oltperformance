@@ -1,0 +1,27 @@
+kind: Route
+apiVersion: route.openshift.io/v1
+metadata:
+  name: addrnormalizer-route
+  namespace: infraco-uat
+  labels:
+    app: addrnormalizer
+spec:
+  host: addrnormalizer.apps.ocp4-htr.cloudteco.com.ar
+  to:
+    kind: Service
+    name: addrnormalizer-service
+    weight: 100
+  port:
+    targetPort: 8000
+  tls:
+    termination: edge
+  wildcardPolicy: None
+status:
+  ingress:
+    - host: addrnormalizer.apps.ocp4-htr.cloudteco.com.ar
+      routerName: default
+      conditions:
+        - type: Admitted
+          status: 'True'
+      wildcardPolicy: None
+      routerCanonicalHostname: router-default.apps.ocp4-htr.cloudteco.com.ar

@@ -24,7 +24,7 @@ _BUNDLE_TABLE = "1.3.6.1.4.1.2011.5.14.5.6.1"
 _ONT_CREATION_TIMEOUT = 15.0
 
 # Auto-assigned indices (incremented per engine instance)
-_INITIAL_SRV_FLOW_INDEX = 1
+_INITIAL_SRV_FLOW_INDEX = 2000
 _INITIAL_BUNDLE_INDEX = 1
 
 

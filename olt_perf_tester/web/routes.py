@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import datetime
 import io
+import json
 import logging
 import threading
 import time
@@ -25,11 +26,49 @@ from olt_perf_tester.report import MigrationReportGenerator, ReportGenerator
 from olt_perf_tester.serial_generator import SerialNumberGenerator
 from olt_perf_tester.service import MigrationService, ProvisioningService
 from olt_perf_tester.store import OntRecord, OntStore
+from olt_perf_tester.web.alarm_service import Alarm, AlarmService
+from olt_perf_tester.web.history_store import TestHistoryRecord, TestHistoryStore
 from olt_perf_tester.web.ont_query import OntQueryService
 
 logger = logging.getLogger("olt_perf_tester.web")
 
 router = APIRouter()
+
+
+# ---------------------------------------------------------------------------
+# TestHistoryStore singleton (inyectado desde app.py)
+# ---------------------------------------------------------------------------
+
+_history_store: TestHistoryStore | None = None
+
+
+def init_history_store(store: TestHistoryStore) -> None:
+    """Inyecta la instancia de TestHistoryStore desde app.py startup."""
+    global _history_store
+    _history_store = store
+
+
+def get_history_store() -> TestHistoryStore | None:
+    """Retorna la instancia global de TestHistoryStore."""
+    return _history_store
+
+
+# ---------------------------------------------------------------------------
+# AlarmService singleton (inyectado desde app.py)
+# ---------------------------------------------------------------------------
+
+_alarm_service: AlarmService | None = None
+
+
+def init_alarm_service(service: AlarmService) -> None:
+    """Inyecta la instancia de AlarmService desde app.py startup."""
+    global _alarm_service
+    _alarm_service = service
+
+
+def get_alarm_service() -> AlarmService | None:
+    """Retorna la instancia global de AlarmService."""
+    return _alarm_service
 
 
 # ---------------------------------------------------------------------------
@@ -192,6 +231,10 @@ def _run_test_background(config: TestConfig, emitter: EventEmitter) -> None:
                     (p.pon_port, p.ont_id): p for p in svc.last_ont_params
                 }
         _state.complete(result)
+        # Guardar resultado en TestHistoryStore
+        _save_to_history(config, result)
+        # Generar alarma warning si tasa de errores > 10%
+        _check_error_rate_alarm(config, result)
     except Exception as exc:
         import traceback
         tb = traceback.format_exc()
@@ -199,6 +242,141 @@ def _run_test_background(config: TestConfig, emitter: EventEmitter) -> None:
         _state.fail(str(exc))
         # Emit error event so the GUI can display it
         emitter.emit("error_event", {"message": str(exc)})
+        # Generar alarma de error por fallo de operación
+        _create_operation_error_alarm(config, exc)
+
+
+def _check_error_rate_alarm(config: TestConfig, result: TestReport | MigrationReport) -> None:
+    """Genera alarma warning si la tasa de errores supera el 10%."""
+    try:
+        if _alarm_service is None:
+            return
+
+        if isinstance(result, MigrationReport):
+            total_onts = result.total_onts
+            error_count = result.phase1_provision.error_count
+            source = "migration"
+        else:
+            total_onts = len(result.results)
+            error_count = result.error_count
+            source = "provision"
+
+        if total_onts > 0 and error_count / total_onts > 0.10:
+            _alarm_service.create_alarm(
+                Alarm(
+                    id=None,
+                    severity="warning",
+                    message=f"Tasa de errores alta: {error_count}/{total_onts} ONTs fallidas ({error_count * 100 // total_onts}%)",
+                    detail=f"OLT {config.olt_host} ({config.olt_model}), modo={config.mode}",
+                    source=source,
+                    read=False,
+                    created_at="",
+                )
+            )
+    except Exception:
+        logger.warning("No se pudo crear alarma de tasa de errores", exc_info=True)
+
+
+def _create_operation_error_alarm(config: TestConfig, exc: Exception) -> None:
+    """Genera alarma de error cuando una operación de aprovisionamiento/migración falla."""
+    try:
+        if _alarm_service is None:
+            return
+
+        source = "migration" if config.mode in ("migration", "migration_step1") else "provision"
+        _alarm_service.create_alarm(
+            Alarm(
+                id=None,
+                severity="error",
+                message=f"Operación fallida: {config.mode} en {config.olt_host}",
+                detail=str(exc),
+                source=source,
+                read=False,
+                created_at="",
+            )
+        )
+    except Exception:
+        logger.warning("No se pudo crear alarma de error de operación", exc_info=True)
+
+
+def _save_to_history(config: TestConfig, result: TestReport | MigrationReport) -> None:
+    """Guarda el resultado de la prueba en TestHistoryStore.
+
+    Wrapped in try/except para que fallos de persistencia no rompan el flujo.
+    """
+    try:
+        if _history_store is None:
+            logger.warning("TestHistoryStore no disponible, resultado no guardado")
+            return
+
+        now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
+
+        # Serializar config a JSON
+        config_dict = {
+            "olt_model": config.olt_model,
+            "olt_host": config.olt_host,
+            "snmp_community": config.snmp_community,
+            "mode": config.mode,
+            "snmp_port": config.snmp_port,
+            "shelf": config.shelf,
+            "slot": config.slot,
+            "pon_ports": config.pon_ports,
+            "onts_per_port": config.onts_per_port,
+            "serial_prefix": config.serial_prefix,
+            "line_profile": config.line_profile,
+            "service_profile": config.service_profile,
+            "mgmt_vlan": config.mgmt_vlan,
+            "hsi_vlan": config.hsi_vlan,
+            "snmp_timeout": config.snmp_timeout,
+            "snmp_retries": config.snmp_retries,
+            "concurrency_level": config.concurrency_level,
+        }
+        config_json = json.dumps(config_dict, ensure_ascii=False)
+
+        if isinstance(result, MigrationReport):
+            gen = MigrationReportGenerator(result)
+            total_onts = result.total_onts
+            success_count = result.phase1_provision.success_count
+            error_count = result.phase1_provision.error_count
+            wall_clock_time_s = result.total_time_s
+            avg_ont_time_ms = result.phase1_provision.avg_ont_time_ms
+            migration_window_s = result.migration_window_time_s
+        else:
+            gen = ReportGenerator(result)
+            total_onts = len(result.results)
+            success_count = result.success_count
+            error_count = result.error_count
+            wall_clock_time_s = result.wall_clock_time_s
+            avg_ont_time_ms = result.avg_ont_time_ms
+            migration_window_s = None
+
+        console_report = gen.generate_console_report()
+
+        record = TestHistoryRecord(
+            id=None,
+            timestamp=now_iso,
+            mode=config.mode,
+            olt_model=config.olt_model,
+            olt_host=config.olt_host,
+            total_onts=total_onts,
+            success_count=success_count,
+            error_count=error_count,
+            wall_clock_time_s=wall_clock_time_s,
+            avg_ont_time_ms=avg_ont_time_ms,
+            concurrency_level=config.concurrency_level,
+            config_json=config_json,
+            migration_window_s=migration_window_s,
+            console_report=console_report,
+            created_at=now_iso,
+        )
+
+        _history_store.save(record)
+        logger.info("Resultado guardado en TestHistoryStore (mode=%s)", config.mode)
+    except Exception:
+        logger.error(
+            "Error guardando resultado en TestHistoryStore, continuando sin persistencia",
+            exc_info=True,
+        )
 
 
 def _insert_provisioned_to_store(
@@ -266,7 +444,16 @@ def _insert_provisioned_to_store(
 # Endpoints
 # ---------------------------------------------------------------------------
 
-@router.post("/api/test")
+@router.post(
+    "/api/test",
+    tags=["Pruebas"],
+    summary="Iniciar prueba de aprovisionamiento o migración",
+    description=(
+        "Inicia una prueba de aprovisionamiento o migración SNMP en background. "
+        "Rechaza con HTTP 409 si ya hay una prueba en curso. "
+        "Los modos soportados son: provision, migration y migration_step1."
+    ),
+)
 async def start_test(req: TestConfigRequest) -> dict:
     """Inicia una prueba (provision o migration).
 
@@ -318,7 +505,12 @@ async def start_test(req: TestConfigRequest) -> dict:
     return {"status": "started", "mode": req.mode}
 
 
-@router.get("/api/test/status")
+@router.get(
+    "/api/test/status",
+    tags=["Pruebas"],
+    summary="Estado actual de la prueba",
+    description="Retorna el estado actual de la prueba en ejecución: idle, running o completed, junto con el progreso y errores si los hay.",
+)
 async def get_status() -> dict:
     """Retorna estado actual de la prueba."""
     response: dict[str, Any] = {"status": _state.status.value}
@@ -329,7 +521,16 @@ async def get_status() -> dict:
     return response
 
 
-@router.get("/api/results")
+@router.get(
+    "/api/results",
+    tags=["Pruebas"],
+    summary="Resultados de la última prueba",
+    description=(
+        "Retorna los resultados detallados de la última prueba completada, "
+        "incluyendo reporte de consola, métricas y resultados por ONT. "
+        "Retorna 404 si no hay resultados disponibles."
+    ),
+)
 async def get_results() -> dict:
     """Retorna resultados de la última prueba completada."""
     if _state.result is None:
@@ -342,6 +543,18 @@ async def get_results() -> dict:
 
     if isinstance(result, MigrationReport):
         gen = MigrationReportGenerator(result)
+
+        def _phase_summary(phase: MigrationPhaseResult) -> dict:
+            return {
+                "phase": phase.phase,
+                "phase_number": phase.phase_number,
+                "wall_clock_time_s": phase.wall_clock_time_s,
+                "success_count": phase.success_count,
+                "error_count": phase.error_count,
+                "avg_ont_time_ms": phase.avg_ont_time_ms,
+                "total_onts": len(phase.results),
+            }
+
         return {
             "mode": "migration",
             "console_report": gen.generate_console_report(),
@@ -349,6 +562,19 @@ async def get_results() -> dict:
             "total_time_s": result.total_time_s,
             "total_onts": result.total_onts,
             "concurrency_level": result.concurrency_level,
+            "phases": [
+                _phase_summary(result.phase1_provision),
+                _phase_summary(result.phase2_deprovision),
+                _phase_summary(result.phase3_reprovision),
+            ],
+            "ont_results": [
+                {
+                    "serial": r.serial_number if hasattr(r, "serial_number") else str(i + 1),
+                    "success": r.success,
+                    "duration_ms": r.total_duration_ms,
+                }
+                for i, r in enumerate(result.phase1_provision.results)
+            ],
         }
 
     # TestReport (provision mode)
@@ -361,10 +587,27 @@ async def get_results() -> dict:
         "success_count": result.success_count,
         "error_count": result.error_count,
         "concurrency_level": result.concurrency_level,
+        "ont_results": [
+            {
+                "serial": r.serial_number if hasattr(r, "serial_number") else str(i + 1),
+                "success": r.success,
+                "duration_ms": r.total_duration_ms,
+                "error": next(
+                    (op.error_message for op in (r.operations if hasattr(r, "operations") else []) if op.error_message),
+                    None,
+                ),
+            }
+            for i, r in enumerate(result.results)
+        ],
     }
 
 
-@router.get("/api/results/csv")
+@router.get(
+    "/api/results/csv",
+    tags=["Pruebas"],
+    summary="Exportar resultados a CSV",
+    description="Exporta los resultados de la última prueba completada en formato CSV descargable.",
+)
 async def export_csv() -> StreamingResponse:
     """Exporta resultados a CSV como StreamingResponse."""
     if _state.result is None:
@@ -391,7 +634,16 @@ async def export_csv() -> StreamingResponse:
     )
 
 
-@router.get("/api/ont/query")
+@router.get(
+    "/api/ont/query",
+    tags=["Consulta ONT"],
+    summary="Consultar configuración de ONT por serial",
+    description=(
+        "Consulta la configuración de una ONT por serial number vía SNMP. "
+        "Retorna información del ONT y service ports. "
+        "Retorna 404 si la ONT no se encuentra, 502 si hay error de conexión SNMP."
+    ),
+)
 async def query_ont(
     serial_number: str,
     olt_host: str,
@@ -483,7 +735,16 @@ async def query_ont(
 # Migration Step 2 endpoint
 # ---------------------------------------------------------------------------
 
-@router.post("/api/migration/step2")
+@router.post(
+    "/api/migration/step2",
+    tags=["Migración"],
+    summary="Ejecutar paso 2 de migración",
+    description=(
+        "Paso 2 de migración: desaprovisionar y re-aprovisionar ONTs desde un archivo CSV. "
+        "Acepta un CSV multipart con columnas serial_number, pon_port, ont_id. "
+        "Valida columnas y seriales contra el ONT Store antes de ejecutar."
+    ),
+)
 async def migration_step2(
     csv_file: UploadFile = File(...),
     olt_host: str = Form(...),
@@ -695,7 +956,12 @@ async def migration_step2(
 # ONT Store endpoint
 # ---------------------------------------------------------------------------
 
-@router.get("/api/ont/store")
+@router.get(
+    "/api/ont/store",
+    tags=["Consulta ONT"],
+    summary="Listar ONTs almacenadas",
+    description="Retorna la lista de ONTs almacenadas en el ONT Store con filtrado opcional por olt_host, olt_model y status.",
+)
 async def list_ont_store(
     olt_host: str | None = None,
     olt_model: str | None = None,

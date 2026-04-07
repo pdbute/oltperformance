@@ -35,18 +35,17 @@ class SerialNumberGenerator:
         return serials
 
     @staticmethod
-    def to_snmp_hex(serial_ascii: str) -> str:
-        """Convierte un serial ASCII de 12 chars a formato hex de 16 chars para SNMP.
+    def to_snmp_hex(serial_ascii: str) -> bytes:
+        """Convierte un serial ASCII de 12 chars a bytes para SNMP OctetString.
 
         Proceso (formato GPON estándar):
-        - Primeros 4 chars ASCII (vendor ID) se convierten a representación hex
-          (cada char → 2 dígitos hex = 8 hex chars)
-        - Últimos 8 chars se mantienen tal cual (representan 4 bytes en hex)
-        - Resultado: cadena de 16 caracteres hexadecimales
+        - Primeros 4 chars ASCII (vendor ID) se convierten a sus bytes ASCII
+        - Últimos 8 chars se interpretan como 4 bytes hex
+        - Resultado: 8 bytes (vendor 4 bytes + serial 4 bytes)
 
         Ejemplo:
-            "TEST00000001" → "54455354" + "00000001" = "5445535400000001"
-            donde "54455354" = hex("TEST")
+            "TEST00000001" → b"TEST" + bytes.fromhex("00000001") = 8 bytes
+            donde b"TEST" = b'\\x54\\x45\\x53\\x54'
         """
         if len(serial_ascii) != 12:
             raise ValueError(
@@ -57,6 +56,9 @@ class SerialNumberGenerator:
         prefix = serial_ascii[:4]
         suffix = serial_ascii[4:]
 
-        hex_prefix = "".join(f"{ord(c):02x}" for c in prefix)
+        # Vendor ID: 4 ASCII chars → 4 bytes
+        vendor_bytes = prefix.encode("ascii")
+        # Serial: 8 hex chars → 4 bytes
+        serial_bytes = bytes.fromhex(suffix)
 
-        return hex_prefix + suffix
+        return vendor_bytes + serial_bytes

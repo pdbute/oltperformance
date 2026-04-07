@@ -39,6 +39,7 @@ async def _event_generator() -> AsyncGenerator[dict[str, str], None]:
         "migration_start", "migration_phase_start",
         "migration_phase_complete", "migration_complete",
         "deprovision_ont_start", "deprovision_ont_complete",
+        "snmp_operation",
     ]
 
     emitter = state.event_emitter

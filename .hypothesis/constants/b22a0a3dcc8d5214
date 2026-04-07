@@ -1,0 +1,4 @@
+# file: /Users/pablo/Documents/Repositorios/oltperformance/olt_perf_tester/web/alarm_routes.py
+# hypothesis_version: 6.151.9
+
+[404, 503, '/api/alarms', '/api/alarms/count', 'Alarmas', 'Lista alarmas']

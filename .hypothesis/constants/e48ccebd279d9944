@@ -1,0 +1,4 @@
+# file: /Users/pablo/Documents/Repositorios/oltperformance/olt_perf_tester/web/olt_routes.py
+# hypothesis_version: 6.151.9
+
+[161, 201, 404, 409, 422, 503, '/api/olts', '/api/olts/{olt_id}', 'Gestión OLT', 'Obtener OLT por ID', 'detail', 'huawei', 'public', 'zte']

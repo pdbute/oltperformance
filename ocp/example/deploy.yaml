@@ -1,0 +1,80 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: addrnormalizer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: addrnormalizer
+  template:
+    metadata:
+      labels:
+        app: addrnormalizer
+    spec:
+      containers:
+      - name: addrnormalizer
+        image: docker.io/31272180/addrnormalizer:1.0
+        ports:
+        - containerPort: 8000
+        env:
+        - name: USE_MARIADB
+          value: "true"
+        - name: FASTAPI_HOST
+          value: "0.0.0.0"
+        - name: FASTAPI_PORT
+          value: "8000"
+        - name: LOG_LEVEL
+          value: "DEBUG"
+        - name: url_geografiphicTECO
+          value: "https://gis.apps.ocp4-htp.cloudteco.com.ar/geographicAddressManagement/v1/geographicAddress"
+        - name: TMA_CLIENT_ID
+          value: "e09a6c879431f82f45f9ffdd0a5b9360"
+        - name: TMA_CLIENT_SECRET
+          value: "15129a5da1d8bbfcb852914afe21e129"
+        - name: TMA_GRANT_TYPE
+          value: "client_credentials"
+        - name: TMA_SCOPE
+          value: "scope1"
+        - name: url_token_TMA
+          value: "https://api.movistar.com.ar/telefonica/api/v1/oauth2/token"
+        - name: url_geografiphicTMA
+          value: "https://api.movistar.com.ar/telefonica/api/prefactibility-management/v1/address"
+        - name: url_coordinates_TMA
+          value: "https://api.movistar.com.ar/telefonica/api/address-validation/v1/address/validate"
+        - name: url_health_geografiphicTMA
+          value: "https://api.movistar.com.ar/telefonica/api/prefactibility-management/v1/health"
+        - name: url_health_coordinates_TMA
+          value: "https://api.movistar.com.ar/telefonica/api/address-validation/v1/health"
+        - name: MARIADB_HOST
+          value: "10.4.49.12"
+        - name: MARIADB_PORT
+          value: "3306"
+        - name: MARIADB_USER
+          value: "telecom_rw"
+        - name: MARIADB_PASSWORD
+          value: "t3c0_wr1t3"
+        - name: MARIADB_DATABASE
+          value: "callejeroTMA"
+        - name: COORDINATE_TOLERANCE
+          value: "35.0"
+        - name: STRING_MATCH_THRESHOLD
+          value: "85"
+        - name: OTEL_EXPORTER_OTLP_ENDPOINT
+          value: "http://otel-collector:4317"
+        - name: OTEL_TRACES_EXPORTER
+          value: "otlp"
+        - name: OTEL_PYTHON_LOGGING_AUTO_INSTRUMENTATION_ENABLED
+          value: "true"
+        - name: DISABLE_OTEL_LOGGING
+          value: "true"
+        - name: GUNICORN_WORKERS
+          value: "4"
+        imagePullPolicy: IfNotPresent
+        resources:
+          limits:
+            cpu: '2'
+            memory: 1Gi
+          requests:
+            cpu: '2'
+            memory: 1Gi
